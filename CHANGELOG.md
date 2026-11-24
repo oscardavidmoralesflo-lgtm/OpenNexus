@@ -68,6 +68,7 @@ Docker stack; run `alembic upgrade head` on local setups).
 
 ### Changed
 
+- The agent's settings save with one button. Contact details, escalation rules (or the call transfer of a voice agent) and follow-up and closing no longer carry a save button of their own: the bar at the foot of the page stores every section that changed and says when there are unsaved changes. The main button used to leave those three sections unsaved. A section that cannot be saved shows its own error and the rest is stored; leaving the page with unsaved changes asks first.
 - The closing message an agent writes on inactivity picks up what the conversation was about and how to continue, instead of announcing that the conversation is being closed in the same words every time.
 - The sidebar no longer shows the Discord and GitHub links unless `NEXT_PUBLIC_COMMUNITY_LINKS` names them (for example `discord,github`).
 - The product is now called **Agentaria** ("AI agents for agencies"): new logo, favicon, accent colors and copy. Storage keys, the DNS challenge prefix, the MCP server id, Docker names and environment variables keep `opennexus`, so upgrades need nothing.
