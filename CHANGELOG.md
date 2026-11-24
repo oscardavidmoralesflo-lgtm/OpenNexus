@@ -66,6 +66,7 @@ Docker stack; run `alembic upgrade head` on local setups).
 - Document the host tools required for the Docker quickstart.
 
 ### Changed
+- A file a contact sends on Instagram or Messenger is downloaded again when the first try fails: the event goes back to the queue up to three times, a few seconds apart, before the message is kept as "[Attachment unavailable]". One failed download used to cost the message its file for good, so a voice note that hit it was never transcribed. A file over the size limit or on a host that is not the provider's is not tried again. Each failure leaves a warning in the log with the file's kind, the host and the reason (the HTTP status the host answered with, or the error); the URL is never logged, since it is signed.
 
 - The sidebar no longer shows the Discord and GitHub links unless `NEXT_PUBLIC_COMMUNITY_LINKS` names them (for example `discord,github`).
 - The product is now called **Agentaria** ("AI agents for agencies"): new logo, favicon, accent colors and copy. Storage keys, the DNS challenge prefix, the MCP server id, Docker names and environment variables keep `opennexus`, so upgrades need nothing.
