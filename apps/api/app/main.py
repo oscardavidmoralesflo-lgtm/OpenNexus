@@ -46,6 +46,7 @@ from .routers import (
     social,
     social_webhook,
     team,
+    telegram,
 )
 
 
@@ -124,7 +125,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="Agentaria API",
     description="API to manage agencies, clients and AI agents.",
-    version="0.3.0",
+    version="0.5.0",
     lifespan=lifespan,
     # Roles and the agency's two-step policy apply to every dashboard route.
     dependencies=[Depends(enforce_role_policy)],
@@ -182,6 +183,7 @@ app.include_router(mcp.public_router, prefix="/api")
 app.include_router(mcp.router, prefix="/api")
 app.include_router(social.router, prefix="/api")
 app.include_router(social_webhook.public_router, prefix="/api")
+app.include_router(telegram.router, prefix="/api")
 app.include_router(phone.router, prefix="/api")
 app.include_router(phone.public_router, prefix="/api")
 app.include_router(agent_tests.router, prefix="/api")

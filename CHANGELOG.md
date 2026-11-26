@@ -9,6 +9,8 @@ and are released together.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-26
+
 ### Extension points
 
 - `services.providers.register_credential_fallback()` lends a key to an agency that stored none; `GET /api/providers` gains `source` (`agency`, `deployment`, `none`) and `configured` is true for a lent key too.
@@ -16,6 +18,7 @@ and are released together.
 - `services.phone_calls.register_call_account_fallback()` lends a phone account (the ElevenLabs workspace, a carrier) to an agency that stored none; `GET /api/phone/accounts` reports it as `source`. `register_public_base()` says where ElevenLabs calls an agency back, and `refresh_lines_soon()` writes an agent's phone lines again a moment later, for code outside the core's endpoints that changes an agent's tools.
 - `apps/web/lib/extensions/agent-tools.tsx`: the agent editor's tools tab takes a managed-tools section from a deployment.
 - `apps/web/lib/extensions/app-shell.tsx`: a deployment can render its own component in place of the sidebar's workspace label.
+- `services.telegram.register_public_base()` says where an agency's Telegram bots send their updates, the way `phone_calls.register_public_base()` does for calls; `services.social_connections.notify_connection()` runs the connection hooks for any account, a bot included.
 - The WhatsApp Cloud Graph helpers (`graph_request`, `graph_url`, `graph_error`) and the webhook handlers (`parse_message`, `handle_message`, `record_status`, `apply_incoming_reaction`) are public names now; the underscored ones remain for one release.
 
 Upgrading: this release adds database migrations (applied automatically by the
@@ -23,6 +26,9 @@ Docker stack; run `alembic upgrade head` on local setups).
 
 ### Added
 
+- **Telegram.** A client's agent answers the private chats of a Telegram bot, connected with the token @BotFather issues for it: no application and no review. A client's **Channels** gain **Telegram**, where a bot is connected, renamed, given another agent, checked again or disconnected; a client can hold several bots and a bot belongs to one client. Bots ride the machinery of the other messaging accounts: a bot is a `social_channels` row with provider `telegram`, its updates land in the durable webhook inbox at `/api/public/social/channels/{id}/webhook` (proved by the secret the webhook was set with, `X-Telegram-Bot-Api-Secret-Token`) and replies leave through the outbox, so follow-ups, escalation, contact capture, teams and summaries work as on Instagram and Messenger. There is no reply window. Text, photos, voice notes, audio, videos, documents and static stickers arrive up to the 20 MB a bot may download; replies carry photos, voice notes (browser recordings converted to Ogg Opus), videos and documents; Markdown is sent as Telegram HTML, and as plain text when Telegram refuses it. `/start` reads to the model as an opened chat. Groups and channels are ignored. The webhook is built from `SOCIAL_PUBLIC_URL` (or `FRONTEND_URL`), which must be HTTPS. Routes under `/api/telegram`. No migration. See [Telegram](docs/en/telegram.md).
+- **End chat in the web chat.** The chat header gains **End chat**: after a confirmation, the visitor resolves the open case themselves, it joins their previous chats and their next message starts a new one, with no site data to clear. The thread records it as `ended_by_contact`. Route: `POST /api/widget/{public_id}/end` with the `session_id`; ending with nothing open changes nothing.
+- **Use tools when closing.** The closing message of an agent's follow-up rules can carry a task: an instruction for something the agent does with its tools once a conversation has closed unanswered, such as saving the contact in a CRM. The agent's settings pick the tools and hold the instruction; the agent reviews the conversation in a turn of its own with only those tools, nothing it writes reaches the customer, and the conversation is closed whatever the task does. The thread records the outcome (`closing_task_done`, `closing_task_skipped`, `closing_task_failed`) and the model call is a usage record with purpose `closing_task`. `GET`/`PUT /api/agents/{id}/follow-ups` gain `close_task`, `close_tool_ids` and `available_tools`. Migration `0061` adds `agents.follow_up_close_task` and `follow_up_close_tools`. See [agents](docs/en/agents.md#follow-up-and-closing).
 - **Use tools when closing.** The closing message of an agent's follow-up rules can carry a task: an instruction for something the agent does with its tools once a conversation has closed unanswered, such as saving the contact in a CRM. The agent's settings pick the tools and hold the instruction; the agent reviews the conversation in a turn of its own with only those tools, nothing it writes reaches the customer, and the conversation is closed whatever the task does. The thread records the outcome (`closing_task_done`, `closing_task_skipped`, `closing_task_failed`) and the model call is a usage record with purpose `closing_task`. `GET`/`PUT /api/agents/{id}/follow-ups` gain `close_task`, `close_tool_ids` and `available_tools`. Migration `0074` adds `agents.follow_up_close_task` and `follow_up_close_tools`. See [agents](docs/en/agents.md#follow-up-and-closing).
 - **Web chat inside a page.** Besides the floating bubble, the web chat can sit in the page's own flow: `widget.js` takes `data-mode="inline"`, `data-target` (a CSS selector, otherwise the script's own place) and `data-height` (560 by default). It starts as a compact card and grows into the full chat at the first message; a channel that is off or unavailable leaves no gap. The channel's screen gains a **Chat start** section (main question, up to six suggestions that send themselves as the visitor's message, header title and subtitle, message box text, footer note), and **Appearance** gains the header style, the title font, the corners and the background. All of it applies to the bubble too. `PUT /api/webchat/channels/{client_id}` and the public `GET /api/widget/{public_id}` carry it as `appearance`; leaving it out of a `PUT` keeps the stored one. Migration `0073` adds `widget_channels.appearance`. See [web widget](docs/en/web-widget.md).
 - **Voice catalog for the voice picker.** `apps/web/lib/extensions/voice-picker.tsx` (empty by default) lets a deployment list voices by language with their accent and a sample; pasting an ElevenLabs voice ID stays behind a link under the list.
@@ -619,7 +625,8 @@ First tagged release.
 - Custom per-client portal domains with on-demand TLS.
 - README and self-hosting guide.
 
-[Unreleased]: https://github.com/sarrazola/openlivery/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/sarrazola/openlivery/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/sarrazola/openlivery/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/sarrazola/openlivery/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/sarrazola/openlivery/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/sarrazola/openlivery/compare/v0.1.0...v0.2.0
