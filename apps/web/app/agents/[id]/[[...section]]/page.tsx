@@ -160,13 +160,14 @@ export default function AgentDetailPage() {
   const captureRef = useRef<SectionHandle>(null);
   const routingRef = useRef<SectionHandle>(null);
   const followUpRef = useRef<SectionHandle>(null);
-  const [sectionDirty, setSectionDirty] = useState({ capture: false, routing: false, followUps: false });
+  const humanizeRef = useRef<SectionHandle>(null);
+  const [sectionDirty, setSectionDirty] = useState({ capture: false, routing: false, followUps: false, humanize: false });
   const markSection = (key: keyof typeof sectionDirty, dirty: boolean) => setSectionDirty((current) => (current[key] === dirty ? current : { ...current, [key]: dirty }));
   // The text fields are not held in state, so typing in one is noted here;
   // the rest is compared with the agent as it was last saved.
   const [touched, setTouched] = useState(false);
   const fieldsOf = (values: unknown[]) => JSON.stringify(values);
-  const unsaved = Boolean(agent) && (touched || sectionDirty.capture || sectionDirty.routing || sectionDirty.followUps
+  const unsaved = Boolean(agent) && (touched || sectionDirty.capture || sectionDirty.routing || sectionDirty.followUps || sectionDirty.humanize
     || fieldsOf([name, provider, model, temperature, maxTokens, memoryLimit, phoneHandoverMinutes, replyDelayMin, replyDelayMax, imageEnabled, imageModel, audioEnabled, audioModel, schedule.enabled, schedule.slots])
       !== fieldsOf([agent!.name, agent!.provider, agent!.model, agent!.temperature, agent!.max_tokens, agent!.memory_limit, agent!.phone_handover_minutes, agent!.reply_delay_min_seconds, agent!.reply_delay_max_seconds, agent!.image_enabled, agent!.image_model || DEFAULT_IMAGE_MODEL, agent!.audio_enabled, agent!.audio_model || DEFAULT_AUDIO_MODEL, agent!.schedule_enabled, agent!.schedule_slots]));
   useEffect(() => {
@@ -189,7 +190,7 @@ export default function AgentDetailPage() {
     } catch (err) { saved = false; toast.error(messageFrom(err)); }
     // After the agent itself, so a section that also writes the agent builds
     // on what was just stored. A section that fails shows its own error.
-    const pending = ([["capture", captureRef], ["routing", routingRef], ["followUps", followUpRef]] as const).filter(([key]) => sectionDirty[key]);
+    const pending = ([["capture", captureRef], ["routing", routingRef], ["followUps", followUpRef], ["humanize", humanizeRef]] as const).filter(([key]) => sectionDirty[key]);
     const results = await Promise.all(pending.map(([, section]) => section.current?.save() ?? true));
     if (results.includes(false)) { if (saved) toast.error(t("agents.detail.saveIncomplete")); }
     else if (saved) toast.success(t("agents.detail.configSaved"));
@@ -340,7 +341,7 @@ export default function AgentDetailPage() {
       <ContactCaptureEditor agentId={agent.id} clientId={agent.client_id} ref={captureRef} onDirty={(dirty) => markSection("capture", dirty)} />
       {agent.kind === "voice" ? <VoiceTransfer agent={agent} onSaved={setAgent} ref={routingRef} onDirty={(dirty) => markSection("routing", dirty)} /> : <EscalationRulesEditor agentId={agent.id} clientId={agent.client_id} ref={routingRef} onDirty={(dirty) => markSection("routing", dirty)} />}
       {agent.kind !== "voice" && <FollowUpEditor agentId={agent.id} ref={followUpRef} onDirty={(dirty) => markSection("followUps", dirty)} />}
-      {agent.kind !== "voice" && <HumanizationEditor agentId={agent.id} replyDelayOn={replyDelayMax > 0} />}
+      {agent.kind !== "voice" && <HumanizationEditor agentId={agent.id} replyDelayOn={replyDelayMax > 0} ref={humanizeRef} onDirty={(dirty) => markSection("humanize", dirty)} />}
       {agent.kind !== "voice" && <AgentScheduleEditor enabled={schedule.enabled} slots={schedule.slots} timezone={agent.client.timezone} locale={lang} onChange={setSchedule} />}
       <section className="settings-section"><div className="settings-copy"><h3>{t("agents.detail.aiModelHeading")}</h3><p>{t("agents.detail.aiModelCopy")}</p></div><div className="settings-fields">
         {agent.kind === "voice" ? <label>{t("agents.detail.modelLabel")}<VoiceModelPicker value={model} onChange={setModel} /></label> : <>

@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { LoaderCircle, Play, Save } from "lucide-react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { LoaderCircle, Play } from "lucide-react";
 import { Alert } from "@/components/ui";
 import { api, apiUrl, messageFrom } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { useUnsaved, type SectionHandle } from "@/lib/unsaved";
 import type { HumanizationConfig } from "@/types";
 
 const VOICES = ["nova", "alloy", "echo", "fable", "onyx", "shimmer", "coral", "sage", "ash", "ballad"];
@@ -12,27 +13,38 @@ const DEFAULT_VOICE_MODEL = "openai/gpt-4o-mini-tts";
 
 /** How the agent's WhatsApp replies read and sound: split into short
  * messages, typed at a person's pace, in the customer's own style, or spoken
- * as a voice note. Saved on its own, like the follow-ups. */
-export function HumanizationEditor({ agentId, replyDelayOn }: { agentId: string; replyDelayOn: boolean }) {
+ * as a voice note. Saved by the page's save button, through `ref`, like the
+ * follow-ups. */
+export function HumanizationEditor({ agentId, replyDelayOn, ref, onDirty }: { agentId: string; replyDelayOn: boolean; ref?: Ref<SectionHandle>; onDirty?: (dirty: boolean) => void }) {
   const t = useT();
   const [config, setConfig] = useState<HumanizationConfig | null>(null);
-  const [busy, setBusy] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
+  const section = useRef<HTMLElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const load = useCallback(async () => setConfig(await api<HumanizationConfig>(`/agents/${agentId}/humanization`)), [agentId]);
   useEffect(() => { load().catch((err) => setError(messageFrom(err))); }, [load]);
 
-  if (!config) return null;
-  const set = (patch: Partial<HumanizationConfig>) => { setConfig({ ...config, ...patch }); setSaved(false); };
+  const { markSaved } = useUnsaved(JSON.stringify(config), config !== null, onDirty);
 
   async function save() {
-    setBusy(true); setError("");
-    try { setConfig(await api<HumanizationConfig>(`/agents/${agentId}/humanization`, { method: "PUT", body: JSON.stringify(config) })); setSaved(true); }
-    catch (err) { setError(messageFrom(err)); } finally { setBusy(false); }
+    if (!config) return true;
+    setError("");
+    try {
+      setConfig(await api<HumanizationConfig>(`/agents/${agentId}/humanization`, { method: "PUT", body: JSON.stringify(config) }));
+      markSaved();
+      return true;
+    } catch (err) {
+      setError(messageFrom(err));
+      section.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return false;
+    }
   }
+  useImperativeHandle(ref, () => ({ save }));
+
+  if (!config) return null;
+  const set = (patch: Partial<HumanizationConfig>) => setConfig({ ...config, ...patch });
   async function preview() {
     if (!config) return;
     setPreviewing(true); setError("");
@@ -49,7 +61,7 @@ export function HumanizationEditor({ agentId, replyDelayOn }: { agentId: string;
     } catch (err) { setError(messageFrom(err)); } finally { setPreviewing(false); }
   }
 
-  return <section className="settings-section">
+  return <section className="settings-section" ref={section}>
     <div className="settings-copy"><h3>{t("agents.humanize.heading")}</h3><p>{t("agents.humanize.copy")}</p></div>
     <div className="settings-fields">
       {!replyDelayOn && <Alert type="info">{t("agents.humanize.needsDelay")}</Alert>}
@@ -84,11 +96,9 @@ export function HumanizationEditor({ agentId, replyDelayOn }: { agentId: string;
       </div>}
 
       {error && <Alert>{error}</Alert>}
-      <div className="form-footer split">
-        {config.voice_replies !== "off" ? <button type="button" className="button secondary" onClick={preview} disabled={previewing}>{previewing ? <LoaderCircle className="spin" size={15} /> : <Play size={15} />} {t("agents.humanize.preview")}</button> : <span />}
-        <span className="escalation-save">{saved && <span className="escalation-saved">{t("agents.escalation.savedNote")}</span>}
-          <button type="button" className="button primary" onClick={save} disabled={busy}>{busy ? <LoaderCircle className="spin" size={15} /> : <Save size={15} />} {t("agents.humanize.save")}</button></span>
-      </div>
+      {config.voice_replies !== "off" && <div className="form-footer">
+        <button type="button" className="button secondary" onClick={preview} disabled={previewing}>{previewing ? <LoaderCircle className="spin" size={15} /> : <Play size={15} />} {t("agents.humanize.preview")}</button>
+      </div>}
     </div>
   </section>;
 }
