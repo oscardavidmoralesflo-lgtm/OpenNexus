@@ -62,7 +62,7 @@ def test_chat_completion_uses_chat_completions_and_reads_cost(monkeypatch):
     assert answer.text == "OK"
     assert captured["url"].endswith("/chat/completions")
     assert captured["headers"]["Authorization"] == "Bearer secret"
-    assert captured["headers"]["X-Title"] == "OpenNexus"
+    assert captured["headers"]["X-Title"] == "Agentaria"
     assert captured["payload"]["messages"] == [{"role": "system", "content": "Be brief"}, {"role": "user", "content": "Hello"}]
     assert captured["payload"]["usage"] == {"include": True}  # ask the router to price the call
     assert captured["payload"]["max_tokens"] == 100
@@ -104,7 +104,7 @@ def test_register_login_logout_and_me(client: TestClient):
 
 def test_single_agency_instance_closes_registration(client: TestClient):
     status = client.get("/api/auth/status").json()
-    assert status == {"needs_setup": True, "registration_open": True}
+    assert status == {"needs_setup": True, "registration_open": True, "setup_token_required": False, "password_reset": False}
 
     first = client.post(
         "/api/auth/register",
@@ -113,7 +113,7 @@ def test_single_agency_instance_closes_registration(client: TestClient):
     assert first.status_code == 201
 
     status = client.get("/api/auth/status").json()
-    assert status == {"needs_setup": False, "registration_open": False}
+    assert status == {"needs_setup": False, "registration_open": False, "setup_token_required": False, "password_reset": False}
 
     second = client.post(
         "/api/auth/register",
@@ -133,7 +133,7 @@ def test_provider_key_is_stored_masked(authenticated_client: TestClient):
     assert "encrypted_api_key" not in saved.json()
 
     listed = authenticated_client.get("/api/providers").json()
-    assert {p["provider"] for p in listed} == {"openrouter"}
+    assert {p["provider"] for p in listed} == set(providers_router.SUPPORTED)
     assert next(p for p in listed if p["provider"] == "openrouter")["configured"] is True
 
 
@@ -217,6 +217,46 @@ def test_main_crud_knowledge_and_persistent_chat(authenticated_client: TestClien
 
     assert client.patch(f"/api/clients/{client_id}", json={"is_active": False}).json()["is_active"] is False
     assert client.delete(f"/api/agents/{agent_id}").status_code == 204
+
+
+def test_widget_appearance_is_validated_public_and_kept(authenticated_client: TestClient):
+    client = authenticated_client
+    customer = client.post("/api/clients", json={"name": "Look Co", "is_active": True}).json()
+    client.put("/api/providers/openrouter", json={"api_key": "secret"})
+    agent = client.post(
+        "/api/agents",
+        json={"client_id": customer["id"], "provider": "openrouter", "model": "gpt-4.1-mini", "name": "Sofia", "instructions": "", "personality": "", "is_active": True},
+    ).json()
+    url = f"/api/webchat/channels/{customer['id']}"
+
+    # A channel created before any of this reads as the plain defaults.
+    channel = client.put(url, json={"agent_id": agent["id"]}).json()
+    assert channel["appearance"]["display"] == "bubble" and channel["appearance"]["suggestions"] == []
+
+    look = {
+        "display": "inline",
+        "headline": "  Which business interests you?  ",
+        "suggestions": ["Food", " ", "Food", "  Health  "],
+        "placeholder": "A coffee franchise",
+        "header_style": "plain",
+        "headline_font": "serif",
+        "corners": "soft",
+        "background": "#F4F7FA",
+    }
+    saved = client.put(url, json={"agent_id": agent["id"], "greeting": "Hi!", "appearance": look}).json()["appearance"]
+    assert saved["headline"] == "Which business interests you?"
+    assert saved["suggestions"] == ["Food", "Health"]
+
+    # The anonymous page reads what the channel's screen wrote.
+    public = client.get(f"/api/widget/{channel['public_id']}").json()
+    assert public["appearance"] == saved
+
+    # A caller that sends none, like one swapping the agent, leaves it alone.
+    assert client.put(url, json={"agent_id": agent["id"], "greeting": "Hello"}).json()["appearance"] == saved
+
+    for bad in ({"suggestions": ["x"] * 7}, {"suggestions": ["x" * 61]}, {"background": "url(x)"}, {"display": "popup"}):
+        assert client.put(url, json={"agent_id": agent["id"], "appearance": bad}).status_code == 422
+    assert client.get(url).json()["appearance"] == saved
 
 
 def test_widget_public_chat_and_gating(authenticated_client: TestClient, monkeypatch):
@@ -977,3 +1017,36 @@ def test_available_models_lists_the_catalog(authenticated_client):
     assert "anthropic/claude-sonnet-5" in body["chat"]["openrouter"]
     assert "openai/gpt-4o-mini-transcribe" in body["audio"]
     assert "openai/gpt-5.6-luna" in body["image"]
+
+
+def test_widget_visitor_ends_the_chat_and_starts_a_new_one(authenticated_client: TestClient, monkeypatch):
+    client = authenticated_client
+    customer = client.post("/api/clients", json={"name": "End Co", "is_active": True}).json()
+    client.put("/api/providers/openrouter", json={"api_key": "secret"})
+    agent = client.post("/api/agents", json={"client_id": customer["id"], "provider": "openrouter", "model": "gpt-4.1-mini",
+        "name": "Sofia", "instructions": "", "personality": "", "is_active": True}).json()
+    public_id = client.put(f"/api/webchat/channels/{customer['id']}",
+        json={"agent_id": agent["id"], "is_enabled": True}).json()["public_id"]
+    monkeypatch.setattr(widget_router, "run_completion", AsyncMock(return_value=ai_service.Completion(text="Hola")))
+
+    # Ending with nothing open changes nothing.
+    nothing = client.post(f"/api/widget/{public_id}/end", json={"session_id": "s1"})
+    assert nothing.status_code == 200 and nothing.json()["messages"] == [] and nothing.json()["previous"] == []
+
+    first = client.post(f"/api/widget/{public_id}/messages", json={"session_id": "s1", "content": "hola"}).json()
+    ended = client.post(f"/api/widget/{public_id}/end", json={"session_id": "s1"})
+    assert ended.status_code == 200
+    body = ended.json()
+    assert body["messages"] == [] and body.get("conversation_id") is None
+    assert [item["id"] for item in body["previous"]] == [first["conversation_id"]]
+
+    detail = client.get(f"/api/conversations/{first['conversation_id']}").json()
+    assert detail["status"] == "resolved"
+    activity = [m for m in detail["messages"] if m["kind"] == "activity"]
+    assert activity[-1]["activity"]["event"] == "ended_by_contact"
+    assert activity[-1]["content"].endswith("ended the chat")
+
+    # The next message is a new case; another visitor's session is untouched.
+    second = client.post(f"/api/widget/{public_id}/messages", json={"session_id": "s1", "content": "otra cosa"}).json()
+    assert second["conversation_id"] != first["conversation_id"]
+    assert client.post(f"/api/widget/{public_id}/end", json={"session_id": "other"}).json()["previous"] == []

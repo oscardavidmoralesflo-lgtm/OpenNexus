@@ -112,6 +112,18 @@ The sequence stops the moment the customer writes, a person takes the
 conversation, it is assigned or escalated, the business answers from the phone,
 or it is resolved. The agent's next reply starts it again from the first rule.
 
+**Use tools when closing.** The closing message can carry a task: an
+instruction in your own words for something the agent does with its tools once
+the conversation has closed unanswered, such as saving the contact in a CRM or
+telling the team. Pick the tools it may use (an MCP server counts as one
+choice) and write what it should do and when. The agent then reviews the
+conversation in a turn of its own, with only those tools, and decides whether
+the instruction applies. Nothing it writes reaches the customer, and the
+conversation is closed whatever the task does. The thread records the outcome
+(the tools it used, nothing to do, or a failure), and the cost report labels
+the model call as a closing task. The task runs only on the closing message's
+rule, not on the idle close.
+
 **Let the agent resolve the conversation.** With this on, the agent gets a
 `resolve_conversation` tool and closes a case itself once the request has been
 handled and nothing is pending. It says goodbye first, and the conversation is
@@ -127,7 +139,9 @@ automatically.
 `GET`/`PUT /api/agents/{id}/follow-ups` takes the delays in minutes
 (`first_minutes`, `second_minutes`, `close_minutes`), a custom message per rule
 or nothing to let the AI write it (`first_text`, `second_text`, `close_text`),
-`channels`, `enabled` and `resolve_enabled`. A timer sends what is due every
+`channels`, `enabled` and `resolve_enabled`, and the closing task as
+`close_task` with `close_tool_ids` (ids from `available_tools` in the
+response). A timer sends what is due every
 `FOLLOW_UP_SWEEP_SECONDS` (60); `0` switches it off.
 
 ## Business hours and future requests
@@ -155,3 +169,9 @@ Beyond these settings, the agent's Q&A pairs, uploaded documents, per-client con
 ## Unpublishing and deleting an agent
 
 **Unpublish** (`is_active: false`) pauses the agent: it stops answering and spending tokens, messages keep arriving for a person, and everything is kept. **Delete** (`DELETE /api/agents/{id}`) removes its knowledge, tools, questions and answers, escalation rules and configuration. The conversations it handled are the client's history and stay in the portal under the agent's name. An agent that answers a channel cannot be deleted until another agent is assigned to that channel (`409`).
+
+## Quality lab
+
+The agent's **Quality** tab holds test questions: what a customer asks and, in plain words, what a good answer must do ("give the Sunday hours and offer to book"). **Run all tests** asks the agent each question with its current instructions and knowledge, then a second AI call scores the answer from 0 to 100 against the expectation and the knowledge; 70 or more passes, and an invented fact scores 40 or less. Each test keeps its latest answer, score and reason.
+
+Run the tests after changing the instructions, the knowledge or the model. They never use the agent's tools, so nothing outside Agentaria changes. Each test is two short calls billed to the agent's provider, recorded with purpose `test` and left out of client reports. Up to 50 tests per agent; API under `/api/agents/{id}/tests` (`POST .../run`, optional `case_id`).

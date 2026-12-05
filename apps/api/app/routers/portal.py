@@ -10,6 +10,7 @@ import re
 from fastapi import APIRouter, Cookie, Depends, Header, File, Form, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy import Interval, and_, case, exists, func, literal, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
+from starlette.concurrency import run_in_threadpool
 
 from pydantic import BaseModel, Field
 
@@ -22,6 +23,7 @@ from ..services.report_conversations import AD_FIELDS, ConversationListFilters, 
 from ..services import webpush
 from ..schemas import ConversationFacets, ConversationReportPage
 from ..schemas import (
+    ContactBlockOptions,
     ContactBlockUpdate,
     BulkResult,
     ConversationArchiveUpdate,
@@ -75,6 +77,7 @@ from ..schemas import (
 from ..security import create_portal_token, decode_portal_token, verify_password
 from ..services import channel_accounts
 from ..services.capture import field_definitions
+from ..services.contact_blocks import hard_block_unavailable, lift_hard_block, place_hard_block
 from ..services.contacts import display_name, merge_contacts, normalize_phone, rename_conversations
 from ..services.tags import create_tag, delete_tag, get_tag, list_tags, rename_tag, tag_count, tag_out
 from ..services.teams import TEAM_CHANNELS, create_team, delete_team, get_team, list_teams, members_out, team_out, update_team
@@ -103,6 +106,7 @@ from ..services.notifications import notify_assigned
 from ..services.attachments import attachment_response, conversation_attachment, logo_response
 from ..services.operator_media import store_operator_media_reply
 from ..services.whatsapp import deliver_reaction, resolve_quote, send_channel_message, signal_channel_read
+from ..services.social_policy import SOCIAL_PROVIDERS
 
 
 # Playground conversations are rehearsals by the agency: stored, but never
@@ -230,7 +234,7 @@ def _last_inbound_at(conversation: Conversation):
 
 
 def _window_fields(conversation: Conversation, last_inbound_at) -> dict:
-    if conversation.channel in ("instagram", "messenger"):
+    if conversation.channel in SOCIAL_PROVIDERS:
         from ..services.social_policy import window_fields
         return window_fields(conversation)
     if conversation.channel != "whatsapp_cloud":
@@ -266,7 +270,6 @@ def _detail(db: Session, client: Client, conversation_id: uuid.UUID) -> Conversa
 def public_portal(slug: str, db: Session = Depends(get_db)):
     client = _public_client(db, slug)
     agency = db.get(Agency, client.agency_id)
-    settings = get_settings()
     return {
         "client_name": client.name,
         "portal_title": client.portal_title or f"{client.name} Inbox",
@@ -277,8 +280,6 @@ def public_portal(slug: str, db: Session = Depends(get_db)):
         # the client logo when set.
         "agency_logo_url": f"/api/portal/{slug}/logo" if agency.logo_data else None,
         "client_logo_url": f"/api/portal/{slug}/client-logo" if client.logo_mime else None,
-        "ios_app_url": (settings.portal_ios_app_url or "").strip() or None,
-        "android_app_url": (settings.portal_android_app_url or "").strip() or None,
     }
 
 
@@ -332,6 +333,7 @@ def portal_login(slug: str, payload: PortalLoginRequest, response: Response, db:
         "agency_name": agency.name,
         "user_id": portal_user.id,
         "user_name": portal_user.name.strip() or portal_user.email,
+        "user_email": portal_user.email,
         "role": portal_user.role,
         "permissions": sorted(permissions_for(portal_user.role)),
     }
@@ -357,6 +359,7 @@ def portal_me(
         "agency_name": agency.name,
         "user_id": user.id if user else None,
         "user_name": (user.name.strip() or user.email) if user else None,
+        "user_email": user.email if user else None,
         "role": user.role if user else None,
         "permissions": sorted(permissions_for(user.role)) if user else [],
     }
@@ -806,6 +809,7 @@ def _contact_out(contact: Contact, stats) -> ContactOut:
         open_count=int((stats.open if stats is not None else None) or 0),
         last_activity_at=stats.last_activity_at if stats is not None else None,
         blocked_at=contact.blocked_at,
+        hard_blocked=bool(contact.whatsapp_blocks),
         tags=[ContactTagOut(id=tag.id, name=tag.name, color=tag.color) for tag in contact.tags],
     )
 
@@ -1206,6 +1210,8 @@ def portal_merge_contact(
     merged = _portal_contact(db, client, contact_id)
     if payload.primary_contact_id == merged.id:
         raise HTTPException(status_code=409, detail="Pick a different contact to merge into")
+    if merged.whatsapp_blocks:
+        raise HTTPException(status_code=409, detail="Unblock this contact before merging it: it is blocked on WhatsApp")
     primary = _portal_contact(db, client, payload.primary_contact_id)
     merge_contacts(db, primary, merged)
     db.commit()
@@ -1215,8 +1221,17 @@ def portal_merge_contact(
     return _contact_out(primary, row)
 
 
+@router.get("/{slug}/contacts/{contact_id}/block", dependencies=[Depends(require_permission(CONTACTS_MANAGE))], response_model=ContactBlockOptions)
+def portal_contact_block_options(
+    slug: str, contact_id: uuid.UUID, client: Client = Depends(_portal_client), db: Session = Depends(get_db)
+):
+    """Whether the contact can be hard-blocked right now, and why not."""
+    reason = hard_block_unavailable(db, _portal_contact(db, client, contact_id))
+    return ContactBlockOptions(hard_available=reason is None, hard_unavailable_reason=reason)
+
+
 @router.post("/{slug}/contacts/{contact_id}/block", dependencies=[Depends(require_permission(CONTACTS_MANAGE))], response_model=ContactOut)
-def portal_block_contact(
+async def portal_block_contact(
     slug: str,
     contact_id: uuid.UUID,
     payload: ContactBlockUpdate,
@@ -1227,17 +1242,27 @@ def portal_block_contact(
     """Block or unblock a contact.
 
     Blocked, their messages are stored but never reach the agent or a phone,
-    and their conversations leave the inboxes. Unblocking does not answer the
-    backlog: the open conversation is resolved with a note, and the contact's
-    next message opens a fresh one that the agent handles as usual.
+    and their conversations leave the inboxes (a soft block: the person
+    notices nothing). With ``hard`` the person is also put on the block list
+    of the WhatsApp API numbers they wrote to in the last 24 hours, so they
+    can no longer write there; that fails, changing nothing, when WhatsApp
+    cannot block them. A soft-blocked contact can be hard-blocked later.
+
+    Unblocking lifts both. It does not answer the backlog: the open
+    conversation is resolved with a note, and the contact's next message opens
+    a fresh one that the agent handles as usual.
     """
     contact = _portal_contact(db, client, contact_id)
     open_ones = select(Conversation).where(Conversation.contact_id == contact.id, Conversation.status == "open")
-    if payload.blocked and contact.blocked_at is None:
-        contact.blocked_at = now_utc()
-        for conversation in db.scalars(open_ones).all():
-            record_activity(db, conversation, "blocked", actor=sender_name)
-    elif not payload.blocked and contact.blocked_at is not None:
+    if payload.blocked:
+        if payload.hard and not contact.whatsapp_blocks:
+            await place_hard_block(db, contact)
+        if contact.blocked_at is None:
+            contact.blocked_at = now_utc()
+            for conversation in db.scalars(open_ones).all():
+                record_activity(db, conversation, "blocked", actor=sender_name)
+    elif contact.blocked_at is not None:
+        await lift_hard_block(db, contact)
         contact.blocked_at = None
         for conversation in db.scalars(open_ones).all():
             set_status(db, conversation, "resolved", actor=sender_name)
@@ -1257,6 +1282,9 @@ def portal_delete_contact(
     # with those, the messages and attachments). The portal asks the person
     # to type the contact's name before it calls this.
     contact = _portal_contact(db, client, contact_id)
+    # WhatsApp's block would stay with nothing left here to lift it from.
+    if contact.whatsapp_blocks:
+        raise HTTPException(status_code=409, detail="Unblock this contact before deleting it: it is blocked on WhatsApp")
     for conversation in db.scalars(select(Conversation).where(Conversation.contact_id == contact.id, Conversation.channel != PLAYGROUND)).all():
         db.delete(conversation)
     db.delete(contact)
@@ -1323,7 +1351,7 @@ def _require_open_conversation(conversation: Conversation) -> None:
 
 def _require_open_window(db: Session, conversation: Conversation) -> None:
     # The send service checks the window again; here it fails before anything is stored.
-    if conversation.channel in ("instagram", "messenger"):
+    if conversation.channel in SOCIAL_PROVIDERS:
         from ..services.social_policy import require_reply
         require_reply(conversation, human=True)
     reply_window.require_open_window(db, conversation)
@@ -2183,11 +2211,27 @@ async def portal_attachment(
     conversation_id: uuid.UUID,
     attachment_id: uuid.UUID,
     playback_format: str | None = Query(default=None, alias="format", pattern="^m4a$"),
-    client: Client = Depends(_portal_client),
+    portal_access_token: str | None = Cookie(default=None),
+    authorization: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ):
-    conversation = _detail(db, client, conversation_id)
-    attachment = conversation_attachment(db, conversation, attachment_id)
+    def load_attachment():
+        # Keep authentication and reads in one worker, so no connection is held
+        # between worker invocations when concurrent downloads fill the pool.
+        try:
+            client = _portal_client(slug, portal_access_token, authorization, db)
+            conversation = db.scalar(select(Conversation).where(
+                Conversation.id == conversation_id, Conversation.client_id == client.id,
+            ))
+            if not conversation:
+                raise HTTPException(status_code=404, detail="Conversation not found")
+            return conversation_attachment(db, conversation, attachment_id)
+        finally:
+            # Bytes are loaded already. Release before conversion or response IO.
+            db.close()
+
+    # Synchronous database IO must not block other requests on the event loop.
+    attachment = await run_in_threadpool(load_attachment)
     if playback_format is None:
         return attachment_response(attachment)
     if attachment.kind != "audio":
@@ -2246,7 +2290,7 @@ async def portal_reply(
     if conversation.mode != "human":
         raise HTTPException(status_code=409, detail="Take control of the conversation before replying")
     _require_open_window(db, conversation)
-    if conversation.channel in ("instagram", "messenger"):
+    if conversation.channel in SOCIAL_PROVIDERS:
         from ..services.social_delivery import queue_message
         if payload.quoted_message_id:
             raise HTTPException(status_code=422, detail="Quoted replies are not supported by this channel.")

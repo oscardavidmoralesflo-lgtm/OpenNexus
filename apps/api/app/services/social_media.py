@@ -36,13 +36,20 @@ async def _public_cdn_address(url: str) -> None:
     """CDN-owned hostnames must still resolve only to public network addresses."""
     hostname = urlparse(url).hostname
     try:
-        addresses = await asyncio.wait_for(asyncio.get_running_loop().getaddrinfo(
-            hostname, 443, type=socket.SOCK_STREAM), timeout=5)
-        safe = addresses and all(ipaddress.ip_address(address[4][0]).is_global for address in addresses)
-    except (OSError, ValueError, asyncio.TimeoutError):
-        raise HTTPException(status_code=502, detail="The media host could not be resolved safely.") from None
-    if not safe:
-        raise HTTPException(status_code=422, detail="The media host must resolve to public addresses.")
+        # No deadline of the event loop's around the lookup: the resolver bounds
+        # itself. A timer here measures the loop, not the lookup. Where the loop
+        # is kept busy past it by other work (a worker that walks many accounts
+        # with blocking database calls), the answer that arrived in milliseconds
+        # is discarded and every file is reported as unreachable.
+        addresses = await asyncio.get_running_loop().getaddrinfo(hostname, 443, type=socket.SOCK_STREAM)
+        found = [ipaddress.ip_address(address[4][0]) for address in addresses]
+    except (OSError, ValueError) as exc:
+        # Which of the two it was is the first thing anyone reading the log asks.
+        raise HTTPException(status_code=502, detail=f"The media host could not be resolved safely ({type(exc).__name__}).") from None
+    private = [str(address) for address in found if not address.is_global]
+    if not found or private:
+        raise HTTPException(status_code=422, detail="The media host must resolve to public addresses"
+                            + (f" (got {', '.join(private[:3])})." if private else " (got none)."))
 
 
 async def fetch_inbound_media(url: str) -> tuple[bytes, str]:
@@ -55,7 +62,9 @@ async def fetch_inbound_media(url: str) -> tuple[bytes, str]:
                     url = str(response.url.join(response.headers.get("location", "")))
                     continue
                 if response.status_code != 200:
-                    raise HTTPException(status_code=502, detail="The shared media is unavailable or expired.")
+                    # The status the host answered with is what tells an expired
+                    # link from a refused one.
+                    raise HTTPException(status_code=502, detail=f"The shared media is unavailable or expired (HTTP {response.status_code}).")
                 mime = response.headers.get("content-type", "application/octet-stream").split(";")[0].lower()
                 ensure_uploadable(mime)
                 data = bytearray()
@@ -74,7 +83,7 @@ async def prepare_media(provider: str, data: bytes, mime: str, kind: str) -> tup
     ensure_uploadable(mime)
     if not re.fullmatch(r"[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*", mime):
         raise HTTPException(status_code=422, detail="The attachment content type is invalid.")
-    if provider not in {"instagram", "messenger"} or kind not in {"image", "audio", "video", "file"}:
+    if provider not in {"instagram", "messenger", "telegram"} or kind not in {"image", "audio", "video", "file"}:
         raise HTTPException(status_code=422, detail="This attachment type is not supported by the channel.")
     if not data or len(data) > MAX_ATTACHMENT_BYTES:
         raise HTTPException(status_code=413, detail="The attachment is empty or exceeds the 20 MB limit.")
@@ -84,6 +93,11 @@ async def prepare_media(provider: str, data: bytes, mime: str, kind: str) -> tup
         raise HTTPException(status_code=422, detail="The attachment type does not match its content type.")
     if (mime == "image/png" and not data.startswith(b"\x89PNG\r\n\x1a\n")) or (mime == "image/jpeg" and not data.startswith(b"\xff\xd8\xff")):
         raise HTTPException(status_code=422, detail="The image does not match its declared format.")
+    if provider == "telegram" and kind == "audio" and mime not in {"audio/ogg", "audio/mpeg", "audio/mp4", "audio/x-m4a"}:
+        # Telegram plays OGG/Opus, MP3 and M4A as a voice note; a browser
+        # recording (WebM) becomes one the same way a WhatsApp note does.
+        from .audio import to_whatsapp_voice
+        data, mime = await to_whatsapp_voice(data, mime)
     if provider == "instagram":
         if kind == "image" and mime not in {"image/png", "image/jpeg"}:
             converted = await _run_ffmpeg(["-protocol_whitelist", "pipe", "-i", "pipe:0", "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-fs", str(8 * 1024 * 1024 + 1), "pipe:1"], data)
@@ -112,7 +126,7 @@ def converted_filename(filename: str | None, mime: str) -> str | None:
     if not filename:
         return None
     suffix = {"image/png": ".png", "image/jpeg": ".jpg", "audio/mp4": ".m4a", "audio/aac": ".aac",
-              "audio/wav": ".wav", "audio/x-wav": ".wav", "video/mp4": ".mp4", "application/pdf": ".pdf"}.get(mime)
+              "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/ogg": ".ogg", "video/mp4": ".mp4", "application/pdf": ".pdf"}.get(mime)
     if not suffix:
         return filename
     stem = PurePath(filename).stem.strip(".") or "attachment"

@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlparse
 
 from fastapi import HTTPException
 from sqlalchemy import exists, or_, select
@@ -13,12 +14,34 @@ from sqlalchemy.orm import Session, aliased
 from ..models import ContactIdentity, Conversation, Message, SocialChannel, SocialOutbox, SocialWebhookEvent, new_uuid, now_utc
 from ..security import decrypt_secret
 from . import social_graph
-from .attachments import store_attachment
+from .attachments import attachment_kind, store_attachment
 from .conversation_state import set_mode
 from .social_media import fetch_inbound_media
 from .whatsapp_inbound import InboundMessage, process_inbound, reply_delay_seconds
 
 logger = logging.getLogger(__name__)
+
+# Content shared from inside the app arrives as its own attachment type, with
+# the media behind the same kind of URL a plain picture carries.
+REPLIED_STORY = "replied_story"
+SHARED_CONTENT = {
+    "share": "Shared post", "ig_post": "Shared post",
+    "reel": "Shared reel", "ig_reel": "Shared reel",
+    "story": "Shared story", "ig_story": "Shared story",
+    "story_mention": "Story mention",
+    REPLIED_STORY: "Reply to a story",
+}
+UNAVAILABLE = "[Shared content is not available through this channel]"
+PAGE_HOSTS = {"instagram.com", "www.instagram.com", "facebook.com", "www.facebook.com", "m.facebook.com"}
+
+
+def _page_link(url: str) -> str | None:
+    """A permalink to open in the app, as opposed to a media file on the CDN."""
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return None
+    return url if parsed.scheme == "https" and (parsed.hostname or "").lower() in PAGE_HOSTS and len(url) <= 500 else None
 
 
 def event_time(value) -> datetime | None:
@@ -122,7 +145,24 @@ class WaitForDelivery(Exception):
     pass
 
 
-async def process_event(db: Session, channel: SocialChannel, event: dict) -> None:
+class MediaNotFetched(Exception):
+    """A file the contact sent could not be downloaded yet; the event is worth
+    another try before the message is kept without it."""
+
+
+# How many times an event is processed before a file that will not download is
+# given up on, and the pause before each new try (multiplied by the attempt).
+MEDIA_ATTEMPTS = 4
+MEDIA_RETRY_SECONDS = 3
+# A file over the size limit, or one on a host that is not the provider's CDN,
+# fails the same way every time.
+_FINAL_MEDIA_ERRORS = {400, 413, 422}
+
+
+async def process_event(db: Session, channel: SocialChannel, event: dict, *, last_attempt: bool = True) -> None:
+    """Apply one webhook event. ``last_attempt`` False lets a failed download of
+    a file the contact sent raise ``MediaNotFetched`` instead of settling for
+    the message without it; the queue passes it while tries remain."""
     sender = str((event.get("sender") or {}).get("id") or "")
     recipient = str((event.get("recipient") or {}).get("id") or "")
     message = event.get("message") or {}
@@ -233,32 +273,59 @@ async def process_event(db: Session, channel: SocialChannel, event: dict) -> Non
             raise WaitForDelivery()
     text = str(message.get("text") or (event.get("postback") or {}).get("title") or "")
     attachments = message.get("attachments") or []
+    reply_to = message.get("reply_to") if isinstance(message.get("reply_to"), dict) else {}
+    if isinstance(reply_to.get("story"), dict):
+        # A reply to a story carries the story itself, sometimes with no text.
+        attachments = [{"type": REPLIED_STORY, "payload": reply_to["story"]}, *attachments]
     fetched = []
-    warnings = []
+    labels, warnings = [], []
     total_bytes = 0
     for media in attachments[:10]:
         if not isinstance(media, dict):
             continue
         media_kind = media.get("type")
-        url = str((media.get("payload") or {}).get("url") or "")
-        if media_kind not in ("image", "audio", "video", "file") or not url:
-            warnings.append("[Shared content is not available through this channel]")
+        payload = media.get("payload") if isinstance(media.get("payload"), dict) else {}
+        url = str(payload.get("url") or "")
+        label = SHARED_CONTENT.get(media_kind)
+        direct = media_kind in ("image", "audio", "video", "file")
+        link = _page_link(url)
+        if label or link:
+            # The label stays even when the media is kept, so a shared post
+            # is not read as a picture the sender took.
+            title = " ".join(str(payload.get("title") or "").split())[:280]
+            labels.append(" ".join(part for part in (f"[{label or 'Shared content'}]", title, link) if part))
+        if link:
+            continue
+        if not url:
+            if not label:
+                warnings.append(UNAVAILABLE)
             continue
         try:
+            # Types the provider does not name still point at a media file.
             blob, blob_mime = await fetch_inbound_media(url)
             if total_bytes + len(blob) > 20 * 1024 * 1024:
                 warnings.append("[Attachment unavailable: the message exceeds the 20 MB total limit]")
                 continue
             total_bytes += len(blob)
-            fetched.append((blob, blob_mime, media_kind))
-        except Exception:
-            warnings.append("[Attachment unavailable]")
+            fetched.append((blob, blob_mime, media_kind if direct else attachment_kind(blob_mime)))
+        except Exception as exc:
+            # The message is kept without the file, so this line is the only
+            # trace of why. The host and the reason, never the URL: it is signed.
+            reason = f"{exc.status_code} {exc.detail}" if isinstance(exc, HTTPException) else type(exc).__name__
+            logger.warning("Inbound %s attachment on %s was not fetched from %s: %s",
+                           media_kind, channel.provider, urlparse(url).hostname, reason)
+            final = isinstance(exc, HTTPException) and exc.status_code in _FINAL_MEDIA_ERRORS
+            if direct and not final and not last_attempt:
+                # Nothing of this event is stored yet, so it can simply run again.
+                raise MediaNotFetched() from exc
+            # Shared content whose media expired or is too large keeps its label.
+            if not label:
+                warnings.append("[Attachment unavailable]" if direct else UNAVAILABLE)
     if len(attachments) > 10:
         warnings.append(f"[{len(attachments) - 10} additional attachments exceed the 10-file limit]")
     if message.get("is_unsupported") and not attachments:
-        warnings.append("[Shared content is not available through this channel]")
-    if warnings:
-        text = "\n".join([text, *warnings]).strip()
+        warnings.append(UNAVAILABLE)
+    text = "\n".join(part for part in (*labels, text, *warnings) if part)
     data, mime, kind = fetched[0] if fetched else (None, None, None)
     if echo:
         if not conversation:
@@ -339,10 +406,19 @@ async def process_pending(db: Session, *, limit: int = 25) -> int:
         try:
             channel = db.get(SocialChannel, event.channel_id)
             if channel and channel.is_enabled and channel.status in {"connected", "reauthorization_required"}:
-                await process_event(db, channel, event.payload)
+                if channel.provider == "telegram":
+                    from .telegram import process_update
+                    await process_update(db, channel, event.payload, last_attempt=event.attempts >= MEDIA_ATTEMPTS)
+                else:
+                    await process_event(db, channel, event.payload, last_attempt=event.attempts >= MEDIA_ATTEMPTS)
             event.status, event.processed_at, event.last_error = "processed", now_utc(), None
         except WaitForDelivery:
             event.status, event.available_at = "pending", now_utc() + timedelta(seconds=5)
+        except MediaNotFetched:
+            # One failed download used to cost the message its file for good: a
+            # voice note was never transcribed. The last try keeps the message.
+            event.status = "pending"
+            event.available_at = now_utc() + timedelta(seconds=MEDIA_RETRY_SECONDS * event.attempts)
         except Exception as exc:
             db.rollback()
             event = db.get(SocialWebhookEvent, event_id)
