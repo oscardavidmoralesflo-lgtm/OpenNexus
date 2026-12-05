@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import json
 import socket
+import time
 import uuid
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -190,6 +191,57 @@ def test_media_redirect_cannot_escape_provider_cdn(monkeypatch):
         asyncio.run(social_media.fetch_inbound_media("https://cdn.fbcdn.net/file"))
     assert error.value.status_code == 422
     assert Client.calls == ["https://cdn.fbcdn.net/file"]
+
+
+def test_the_dns_check_survives_a_loop_kept_busy_by_other_work(monkeypatch):
+    """The lookup used to sit under a 5 second timer of the event loop. With
+    the loop blocked past it by another task, the timer fired on an answer
+    that had long arrived, and no inbound file was ever downloaded."""
+    monkeypatch.setattr(social_media.asyncio, "wait_for", AsyncMock(side_effect=AssertionError("a loop timer around the lookup")))
+    answered = []
+
+    def lookup(host, port, *args, **kwargs):
+        answered.append(time.monotonic())
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("57.144.252.128", port))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", lookup)
+
+    async def neighbour():
+        time.sleep(0.4)      # blocking work on the same loop while the lookup is out
+
+    async def run():
+        other = asyncio.create_task(neighbour())
+        started = time.monotonic()
+        await social_media._public_cdn_address("https://lookaside.fbsbx.com/file")
+        await other
+        return started
+
+    started = asyncio.run(run())
+    # The answer came at once and was only read after the loop was free again.
+    assert answered and answered[0] - started < 0.3
+
+
+def test_the_dns_check_says_which_way_it_failed(monkeypatch):
+    class Loop:
+        def __init__(self, answer):
+            self.answer = answer
+        async def getaddrinfo(self, *args, **kwargs):
+            if isinstance(self.answer, Exception):
+                raise self.answer
+            return [(None, None, None, "", (address, 443)) for address in self.answer]
+
+    def check(answer):
+        monkeypatch.setattr(social_media.asyncio, "get_running_loop", lambda: Loop(answer))
+        with pytest.raises(HTTPException) as error:
+            asyncio.run(social_media._public_cdn_address("https://lookaside.fbsbx.com/file"))
+        return error.value.status_code, error.value.detail
+
+    assert check(OSError("no answer")) == (502, "The media host could not be resolved safely (OSError).")
+    assert check(["not-an-address"]) == (502, "The media host could not be resolved safely (ValueError).")
+    assert check(["57.144.252.128", "10.0.0.7"]) == (422, "The media host must resolve to public addresses (got 10.0.0.7).")
+    assert check([]) == (422, "The media host must resolve to public addresses (got none).")
+    monkeypatch.setattr(social_media.asyncio, "get_running_loop", lambda: Loop(["57.144.252.128", "2a03:2880:f37e:80:face:b00c:0:3"]))
+    asyncio.run(social_media._public_cdn_address("https://lookaside.fbsbx.com/file"))
 
 
 def test_media_stream_limit_is_enforced_before_accumulating_extra_chunk(monkeypatch):

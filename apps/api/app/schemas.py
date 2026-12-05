@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
@@ -1063,9 +1063,25 @@ class FollowUpConfigIn(BaseModel):
     close_text: str | None = Field(default=None, max_length=1000)
     # Empty means every channel.
     channels: list[str] = Field(default_factory=list, max_length=10)
+    # What the agent does with its tools when the closing step ends the case,
+    # and which of its tools it may use for that. Empty leaves the closing as
+    # a message only.
+    close_task: str | None = Field(default=None, max_length=2000)
+    close_tool_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50)
+
+
+class FollowUpToolOut(BaseModel):
+    """One of the agent's tools as the closing task can pick it. An MCP server
+    is one choice; ``tool_names`` lists what it exposes."""
+
+    id: uuid.UUID
+    name: str
+    type: str
+    tool_names: list[str] = Field(default_factory=list)
 
 
 class FollowUpConfigOut(FollowUpConfigIn):
+    available_tools: list[FollowUpToolOut] = Field(default_factory=list)
     available_channels: list[str] = Field(default_factory=list)
     min_minutes: int
     max_minutes: int
@@ -1114,10 +1130,23 @@ class ContactOut(BaseModel):
     open_count: int = 0
     last_activity_at: datetime | None = None
     blocked_at: datetime | None = None
+    # Blocked on WhatsApp itself as well, not only inside the inbox.
+    hard_blocked: bool = False
 
 
 class ContactBlockUpdate(BaseModel):
     blocked: bool
+    # With ``blocked``: also put the person on WhatsApp's own block list (a
+    # hard block). Ignored when unblocking, which lifts whatever was placed.
+    hard: bool = False
+
+
+class ContactBlockOptions(BaseModel):
+    """What kinds of block a contact can be given right now."""
+
+    hard_available: bool
+    # ``no_whatsapp_api`` or ``window_closed`` when a hard block is not on offer.
+    hard_unavailable_reason: str | None = None
 
 
 class ContactMergeRequest(BaseModel):
@@ -1351,12 +1380,44 @@ class WhatsAppInternalStatus(BaseModel):
     error: str | None = None
 
 
+class WidgetAppearance(BaseModel):
+    """What a web chat shows before the visitor writes and how it looks. Every
+    text is optional: an empty one falls back to the agent's name, the agency's
+    name or the interface's own copy.
+
+    ``display`` only says which embed code the channel's screen offers: the
+    page that embeds the chat decides how it is mounted, through ``widget.js``.
+    """
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    display: Literal["bubble", "inline"] = "bubble"
+    header_title: str = Field(default="", max_length=80)
+    header_subtitle: str = Field(default="", max_length=120)
+    headline: str = Field(default="", max_length=160)
+    suggestions: list[Annotated[str, Field(max_length=60)]] = Field(default_factory=list, max_length=6)
+    placeholder: str = Field(default="", max_length=120)
+    footer_note: str = Field(default="", max_length=160)
+    header_style: Literal["solid", "plain"] = "solid"
+    headline_font: Literal["sans", "serif"] = "sans"
+    corners: Literal["square", "soft", "round"] = "round"
+    background: str = Field(default="", pattern=r"^(#[0-9a-fA-F]{6})?$")
+
+    @field_validator("suggestions")
+    @classmethod
+    def drop_blank_and_repeated(cls, value: list[str]) -> list[str]:
+        return list(dict.fromkeys(item for item in value if item))
+
+
 class WidgetChannelUpdate(BaseModel):
     agent_id: uuid.UUID
     is_enabled: bool = True
     greeting: str = Field(default="", max_length=2000)
     color: str = Field(default="", max_length=20)
     position: str = Field(default="right", pattern=r"^(right|left)$")
+    # Left out, the stored one stays: a caller that only changes the agent
+    # must not reset how the chat looks.
+    appearance: WidgetAppearance | None = None
 
 
 class WidgetChannelOut(ORMModel):
@@ -1368,6 +1429,7 @@ class WidgetChannelOut(ORMModel):
     greeting: str
     color: str
     position: str
+    appearance: WidgetAppearance
     created_at: datetime
     updated_at: datetime
 
@@ -1377,6 +1439,7 @@ class WidgetConfigOut(BaseModel):
     greeting: str
     color: str
     position: str
+    appearance: WidgetAppearance
     agency_name: str
     # Public logo shown in the widget header: the client's own logo when set,
     # otherwise the agency logo.
@@ -1386,6 +1449,10 @@ class WidgetConfigOut(BaseModel):
 class WidgetMessageIn(BaseModel):
     session_id: str = Field(min_length=1, max_length=120)
     content: str = Field(min_length=1, max_length=8000)
+
+
+class WidgetSessionIn(BaseModel):
+    session_id: str = Field(min_length=1, max_length=120)
 
 
 class WidgetMessageOut(BaseModel):

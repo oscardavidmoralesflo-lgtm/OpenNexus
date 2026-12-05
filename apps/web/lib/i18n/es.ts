@@ -14,6 +14,8 @@ import { reports } from "./dicts/reports";
 import { sandbox } from "./dicts/sandbox";
 import { billing } from "./dicts/billing";
 import { phone } from "./dicts/phone";
+import { telegram } from "./dicts/telegram";
+import { updates } from "./dicts/updates";
 
 // Spanish dictionary. Composed from the same modules; typed as Dictionary so it
 // must mirror the exact shape of `en` (each area's `es` mirrors its own `en`).
@@ -33,4 +35,6 @@ export const es: Dictionary = {
   sandbox: sandbox.es,
   billing: billing.es,
   phone: phone.es,
+  telegram: telegram.es,
+  updates: updates.es,
 };

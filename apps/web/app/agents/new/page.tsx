@@ -14,6 +14,7 @@ import { Combobox } from "@/components/combobox";
 import { agentTemplates, localize } from "@/lib/agent-templates";
 import { VoiceModelPicker } from "@/components/voice-model-picker";
 import { VoicePicker } from "@/components/voice-picker";
+import { voicePickerExtensions } from "@/lib/extensions/voice-picker";
 import type { Agent, AgentKind, Client } from "@/types";
 import { AiHint } from "@/components/ai-hint";
 
@@ -44,6 +45,7 @@ export default function NewAgentPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [setupClientId, setSetupClientId] = useState<string | null>(null);
 
   const [templateId, setTemplateId] = useState("");
   const [clientId, setClientId] = useState("");
@@ -73,7 +75,11 @@ export default function NewAgentPage() {
     const preferred = params.get("client") || "";
     api<Client[]>("/clients").then((c) => {
       setClients(c);
-      setClientId(preferred || c[0]?.id || "");
+      const preferredClient = c.find((client) => client.id === preferred);
+      setClientId(preferredClient?.id ?? c[0]?.id ?? "");
+      if (preferredClient && wanted === "chat" && params.get("from") === "whatsapp-cloud") {
+        setSetupClientId(preferredClient.id);
+      }
     }).catch(() => {}).finally(() => setLoaded(true));
   }, []);
 
@@ -117,7 +123,12 @@ export default function NewAgentPage() {
         image_enabled: !voiceAgent && imageEnabled, audio_enabled: !voiceAgent && audioEnabled,
         kind, voice_id: voiceAgent ? voice.id : "", voice_name: voiceAgent ? voice.name : "", greeting: voiceAgent ? greeting.trim() : "",
       }) });
-      router.push(`/agents/${agent.id}`);
+      if (setupClientId && agent.client_id === setupClientId) {
+        toast.success(t("clients.whatsappCloud.setup.agentCreated"));
+        router.push(`/clients/${setupClientId}/channels/whatsapp-cloud?new`);
+      } else {
+        router.push(`/agents/${agent.id}`);
+      }
     } catch (err) { toast.error(messageFrom(err)); setBusy(false); }
   }
 
@@ -136,7 +147,9 @@ export default function NewAgentPage() {
   </>;
 
   return <div className={`page narrow-page${kind === "voice" ? " voice-wizard" : ""}`}>
-    <Link href="/agents" className="back-link"><ArrowLeft size={17} /> {t("agents.new.back")}</Link>
+    <Link href={setupClientId ? `/clients/${setupClientId}/channels/whatsapp-cloud` : "/agents"} className="back-link">
+      <ArrowLeft size={17} /> {t(setupClientId ? "clients.whatsappCloud.setup.back" : "agents.new.back")}
+    </Link>
     {kind === "voice"
       ? <header className="wizard-head"><span className="eyebrow"><Phone size={13} /> {t("phone.agent.newEyebrow")}</span><h1>{t("phone.agent.newTitle")}</h1></header>
       : <header className="wizard-head"><span className="eyebrow">{t("agents.new.eyebrow")}</span><h1>{t("agents.new.title")}</h1></header>}
@@ -178,7 +191,7 @@ export default function NewAgentPage() {
       </div>}
 
       {current === "voice" && <div className="wizard-fields">
-        <div className="wizard-copy"><h2>{t("phone.agent.stepVoiceTitle")}</h2><p>{t("phone.agent.stepVoiceSubtitle")}</p></div>
+        <div className="wizard-copy"><h2>{t("phone.agent.stepVoiceTitle")}</h2><p>{t(voicePickerExtensions.voices.length ? "phone.agent.stepVoiceCatalogSubtitle" : "phone.agent.stepVoiceSubtitle")}</p></div>
         <VoicePicker language={lang} value={voice.id} name={voice.name} onChange={setVoice} />
         <label>{t("phone.channel.greetingLabel")}<textarea rows={2} maxLength={600} value={greeting} placeholder={t("phone.channel.greetingPlaceholder")} onChange={(e) => setGreeting(e.target.value)} /></label>
         <span className="field-help">{t("phone.channel.greetingHint")}</span>

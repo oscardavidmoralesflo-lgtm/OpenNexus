@@ -234,6 +234,39 @@ def test_webhook_ignores_statuses_and_unsupported_types(authenticated_client: Te
     assert fake_completion.await_count == 0
 
 
+def test_inbound_status_only_reports_messages_since_verification(authenticated_client: TestClient, monkeypatch):
+    client = authenticated_client
+    _customer, agent, channel = _setup_channel(client)
+    line_url = f"/api/whatsapp-cloud/channels/{channel['id']}"
+    status_url = f"{line_url}/inbound-status"
+    monkeypatch.setattr(whatsapp_cloud_router, "verify_phone_number", AsyncMock(return_value={}))
+    monkeypatch.setattr(whatsapp_inbound_service, "run_completion", AsyncMock(return_value=ai_service.Completion(text="Hi")))
+    monkeypatch.setattr(webhook_router, "send_text", AsyncMock(return_value="wamid.out-1"))
+    monkeypatch.setattr(whatsapp_service, "mark_read_with_typing", AsyncMock())
+
+    assert client.get(status_url).json() == {"received_at": None}
+    assert client.post(f"{line_url}/connect").json()["status"] == "connected"
+    assert client.get(status_url).json() == {"received_at": None}
+
+    payload = _webhook_payload([{"from": "5730011", "id": "wamid.check-inbound", "type": "text", "text": {"body": "Hola"}}])
+    assert _post_signed(client, channel["id"], payload).status_code == 200
+    conversation = client.get("/api/conversations").json()[0]
+    inbound = client.get(f"/api/conversations/{conversation['id']}").json()["messages"][0]
+    assert client.get(status_url).json() == {"received_at": inbound["created_at"]}
+
+    renamed = client.put(line_url, json={"agent_id": agent["id"], "label": "Sales"}).json()
+    assert renamed["status"] == "connected"
+    assert client.get(status_url).json() == {"received_at": inbound["created_at"]}
+
+    updated = client.put(line_url, json={"agent_id": agent["id"], "app_secret": "new-secret"}).json()
+    assert updated["status"] == "disconnected"
+    assert client.post(f"{line_url}/connect").json()["status"] == "connected"
+    assert client.get(status_url).json() == {"received_at": None}
+
+    login_legacy_owner(client)
+    assert client.get(status_url).status_code == 404
+
+
 def test_reply_react_gesture_sends_reaction_without_text(authenticated_client: TestClient, monkeypatch):
     client = authenticated_client
     _customer, _agent, channel = _setup_channel(client)

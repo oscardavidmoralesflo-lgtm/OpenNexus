@@ -268,6 +268,12 @@ class Agent(Base):
     follow_up_second_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     follow_up_close_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     follow_up_channels: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
+    # A task for the closing step: what the agent should do with its tools
+    # when a conversation closes unanswered, in the operator's words. It runs
+    # once, after the closing message, with only the tools whose ``AgentTool``
+    # ids are listed, and nothing it writes reaches the contact.
+    follow_up_close_task: Mapped[str | None] = mapped_column(Text, nullable=True)
+    follow_up_close_tools: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # When the agent is on duty. Off, it answers whenever it is active; on, it
     # answers only inside ``schedule_slots``, each ``{"day", "start", "end"}``
     # with the weekday as 0 (Monday) to 6 (Sunday) and the bounds as "HH:MM"
@@ -745,6 +751,9 @@ class WidgetChannel(Base):
     greeting: Mapped[str] = mapped_column(Text, default="", server_default="")
     color: Mapped[str] = mapped_column(String(20), default="", server_default="")
     position: Mapped[str] = mapped_column(String(10), default="right", server_default="right")
+    # What the chat shows before the visitor writes and how it looks; the
+    # shape is ``schemas.WidgetAppearance``.
+    appearance: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
@@ -785,6 +794,10 @@ class Contact(Base):
     stage_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # What the deal is worth, in the client's own currency.
     deal_value: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
+    # A hard block: the WhatsApp API numbers on which the person is also on
+    # WhatsApp's own block list, as [{"channel_id", "user"}], so it can be
+    # lifted from the same numbers. Null while the block is only internal.
+    whatsapp_blocks: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
@@ -994,8 +1007,8 @@ class Conversation(Base):
         if self.channel == "whatsapp_cloud" and self.whatsapp_cloud_channel and self.whatsapp_cloud_channel.coexistence:
             from .services.whatsapp_coexistence import window_fields
             return window_fields(self)
-        if self.channel in ("instagram", "messenger"):
-            from .services.social_policy import window_fields
+        from .services.social_policy import SOCIAL_PROVIDERS, window_fields
+        if self.channel in SOCIAL_PROVIDERS:
             return window_fields(self)
         return {}
 

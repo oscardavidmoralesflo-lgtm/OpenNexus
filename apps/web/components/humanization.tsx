@@ -86,7 +86,7 @@ export function HumanizationEditor({ agentId, replyDelayOn }: { agentId: string;
       {error && <Alert>{error}</Alert>}
       <div className="form-footer split">
         {config.voice_replies !== "off" ? <button type="button" className="button secondary" onClick={preview} disabled={previewing}>{previewing ? <LoaderCircle className="spin" size={15} /> : <Play size={15} />} {t("agents.humanize.preview")}</button> : <span />}
-        <span className="escalation-save">{saved && <span className="escalation-saved">{t("agents.escalation.savedNote")}</span>}
+        <span className="escalation-save">{saved && <span className="escalation-saved">{t("agents.humanize.savedNote")}</span>}
           <button type="button" className="button primary" onClick={save} disabled={busy}>{busy ? <LoaderCircle className="spin" size={15} /> : <Save size={15} />} {t("agents.humanize.save")}</button></span>
       </div>
     </div>
