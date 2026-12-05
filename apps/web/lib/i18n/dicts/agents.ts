@@ -134,6 +134,7 @@ const en = {
     previewText: "Hi! Thanks for writing to us. How can I help you today?",
     previewFailed: "The voice could not be generated.",
     save: "Save humanization",
+    savedNote: "Saved",
   },
   followUps: {
     heading: "Follow-up and closing",
@@ -526,6 +527,7 @@ const es: typeof en = {
     previewText: "¡Hola! Gracias por escribirnos. ¿En qué te puedo ayudar hoy?",
     previewFailed: "No se pudo generar la voz.",
     save: "Guardar humanización",
+    savedNote: "Guardado",
   },
   followUps: {
     heading: "Seguimiento y cierre",
