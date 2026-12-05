@@ -3257,3 +3257,53 @@ textarea[data-overflow="true"]::-webkit-scrollbar-thumb { border-radius: 8px; ba
 .client-tabs { overflow-x: auto; scrollbar-width: none; }
 .client-tabs::-webkit-scrollbar { display: none; }
 .client-tabs button { flex: none; white-space: nowrap; padding: 0 12px; }
+
+.product-updates-trigger {
+  position: relative;
+  min-height: 42px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.product-updates-trigger:hover { border-color: var(--accent-line); color: var(--ink); }
+.product-updates-label { flex: 1; text-align: left; }
+.product-updates-count, .product-update-unread {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.product-updates-content { padding: 16px clamp(14px, 4vw, 26px) 22px; }
+.product-updates-list { margin: 0; padding: 0; list-style: none; }
+.product-updates-list:focus { outline: none; }
+.product-update { padding: 14px 0; border-bottom: 1px solid var(--line-soft); }
+.product-update-head, .product-update-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.product-update-head { justify-content: space-between; }
+.product-update h3 { margin: 0; font-size: 15px; }
+.product-update p { margin: 7px 0 12px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.product-updates-mark-all { margin-top: 12px; }
+@media (min-width: 901px) {
+  .sidebar-collapsed .product-updates-trigger { justify-content: center; padding: 0; }
+  .sidebar-collapsed .product-updates-label { display: none; }
+  .sidebar-collapsed .product-updates-count { position: absolute; top: 2px; right: 3px; padding: 0 4px; }
+}
+
+.wa-setup-checklist { list-style: none; margin: 12px 0 0; padding: 0; }
+.wa-setup-checklist > li { position: relative; padding: 12px 0 10px 19px; border-top: 1px solid var(--line-soft); }
+.wa-setup-checklist > li::before { content: ""; position: absolute; width: 8px; height: 8px; left: 1px; top: 17px; border: 1px solid var(--subtle); border-radius: 50%; }
+.wa-setup-checklist > li[data-complete="true"]::before { background: var(--green); border-color: var(--green); }
+.wa-setup-checklist > li > strong { font-size: 13px; }
+.wa-setup-checklist > li > button { margin-top: 7px; }
+.wa-setup-checklist > li > .wa-inbound-success { margin-top: 8px; color: var(--green-text); font-weight: 600; }

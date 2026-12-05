@@ -37,3 +37,7 @@ class WhatsAppCloudChannelOut(BaseModel):
     last_connected_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class WhatsAppCloudInboundStatus(BaseModel):
+    received_at: datetime | None
