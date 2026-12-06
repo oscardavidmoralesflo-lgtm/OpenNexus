@@ -6,7 +6,7 @@ knowledge, the way the playground does, then a second call grades the answer
 against the expectation and the knowledge the agent was given.
 
 Tests answer without the agent's tools: an HTTP or MCP tool can change
-something outside Agentaria (book a slot, write to a CRM), and a test must
+something outside Open Nexus (book a slot, write to a CRM), and a test must
 never do that.
 """
 

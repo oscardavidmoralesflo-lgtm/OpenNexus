@@ -161,7 +161,7 @@ const en = {
     aiReplies: "Answered by AI",
     humanReplies: "Answered by your team",
     aiCost: "AI cost (USD)",
-    footer: "Report prepared by {agency} with Agentaria.",
+    footer: "Report prepared by {agency} with Open Nexus.",
   },
   campaigns: {
     tab: "Campaigns",
@@ -797,7 +797,7 @@ const es: typeof en = {
     aiReplies: "Respondidos por IA",
     humanReplies: "Respondidos por tu equipo",
     aiCost: "Costo de IA (USD)",
-    footer: "Reporte preparado por {agency} con Agentaria.",
+    footer: "Reporte preparado por {agency} con Open Nexus.",
   },
   campaigns: {
     tab: "Campañas",

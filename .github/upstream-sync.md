@@ -1,6 +1,6 @@
 # Keeping up with OpenLivery
 
-Agentaria started as a copy of [OpenLivery](https://github.com/sarrazola/openlivery)
+Open Nexus started as a copy of [OpenLivery](https://github.com/sarrazola/openlivery)
 (MIT) with no shared git history, so upstream changes are ported by hand, one
 pull request per batch. A scheduled task checks upstream every week and opens
 that pull request when there is something new.
@@ -20,8 +20,8 @@ it in the same pull request that ports newer commits.
 - Migrations: upstream numbers its own, and ours have moved ahead. Give each
   ported migration the next free number here and chain its `down_revision`
   to our latest head.
-- Keep what Agentaria adds on top: the 11 direct AI providers next to
-  OpenRouter (upstream is OpenRouter only), the Agentaria name and brand,
+- Keep what Open Nexus adds on top: the 11 direct AI providers next to
+  OpenRouter (upstream is OpenRouter only), the Open Nexus name and brand,
   the activity log, the quality lab, the monthly client report, Ctrl K
   search and the community links hidden by default.
 - Code, comments, docs and commits stay in English; user-facing copy goes

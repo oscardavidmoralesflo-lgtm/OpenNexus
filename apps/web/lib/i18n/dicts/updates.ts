@@ -1,5 +1,5 @@
 const en = {
-  heading: "What’s new in Agentaria",
+  heading: "What’s new in Open Nexus",
   button: "What’s new",
   unreadButton: "What’s new, {count} unread",
   more: "See what changed and where to try it.",
@@ -24,7 +24,7 @@ const en = {
 };
 
 const es: typeof en = {
-  heading: "Novedades de Agentaria",
+  heading: "Novedades de Open Nexus",
   button: "Novedades",
   unreadButton: "Novedades, {count} sin leer",
   more: "Consulta qué cambió y dónde probarlo.",

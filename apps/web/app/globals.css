@@ -33,7 +33,7 @@
   --accent-soft: #eef1f9;
   --accent-line: #cbd4ea;
   --accent-rgb: 20, 33, 61;
-  /* Agentaria signal orange: brand highlights only, never body text. */
+  /* Open Nexus signal orange: brand highlights only, never body text. */
   --brand-accent: #ff5a36;
   --green: #00a67d;
   --green-text: #00866b;
@@ -1770,7 +1770,7 @@ button.back-link { padding: 0; border: 0; background: transparent; cursor: point
   .wa-actions .button, .wa-actions-side { width: 100%; }
 }
 
-/* Agentaria mark: a self-contained SVG tile, shown whole at the icon size. */
+/* Open Nexus mark: a self-contained SVG tile, shown whole at the icon size. */
 .brand-icon {
   width: 32px !important;
   height: 32px !important;
