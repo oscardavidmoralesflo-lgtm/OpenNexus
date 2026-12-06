@@ -1,4 +1,4 @@
-# Deploy Agentaria on Render
+# Deploy Open Nexus on Render
 
 [`render.yaml`](../../render.yaml) is a Blueprint for the whole stack:
 

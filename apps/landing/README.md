@@ -1,6 +1,6 @@
-# Agentaria landing page
+# Open Nexus landing page
 
-The public marketing site for Agentaria: one static page in Spanish (`public/index.html`) and English (`public/en/index.html`). It has no build dependencies and no JavaScript framework, so any static host can serve `public/` as is (Caddy, Nginx, Netlify, Cloudflare Pages, S3).
+The public marketing site for Open Nexus: one static page in Spanish (`public/index.html`) and English (`public/en/index.html`). It has no build dependencies and no JavaScript framework, so any static host can serve `public/` as is (Caddy, Nginx, Netlify, Cloudflare Pages, S3).
 
 ## Editing
 
@@ -25,7 +25,7 @@ LANDING_TERMS_URL=https://example.com/terms \
 python build.py
 ```
 
-The defaults (`app.agentaria.com`, `hello@agentaria.com`) are placeholders until the domain is registered.
+The default sign-in link opens the current Open Nexus installation. Set `LANDING_DEMO_URL` to your sales contact before publishing the site.
 
 ## Before going live
 

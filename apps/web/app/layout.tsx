@@ -15,7 +15,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Agentaria — AI agents for agencies",
+  title: "Open Nexus — AI agents for agencies",
   description: "Build, run and manage AI agents for every client of your agency.",
 };
 
