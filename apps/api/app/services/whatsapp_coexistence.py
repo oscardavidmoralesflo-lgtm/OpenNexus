@@ -226,7 +226,8 @@ async def refresh_connection(db, channel):
             db.commit()
         return
     channel_id = channel.id
-    expected = (channel.phone_number_id, channel.encrypted_access_token, channel.last_connected_at)
+    expected = (channel.phone_number_id, channel.encrypted_access_token, channel.last_connected_at,
+                channel.status, channel.is_enabled)
     access_token = decrypt_secret(channel.encrypted_access_token)
     db.rollback()
     response = await graph_request("GET", graph_url(expected[0]), access_token,
@@ -250,7 +251,8 @@ async def refresh_connection(db, channel):
     current = db.scalar(select(WhatsAppCloudChannel).where(WhatsAppCloudChannel.id == channel_id)
                         .with_for_update().execution_options(populate_existing=True))
     # A refresh that started before a reconnection must not invalidate its token.
-    if not current or (current.phone_number_id, current.encrypted_access_token, current.last_connected_at) != expected:
+    if not current or (current.phone_number_id, current.encrypted_access_token, current.last_connected_at,
+                       current.status, current.is_enabled) != expected:
         return
     if inaccessible:
         mark_disconnected(current, offboarded=False, message="WhatsApp authorization is no longer available. Connect the account again.")

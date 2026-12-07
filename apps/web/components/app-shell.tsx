@@ -10,6 +10,7 @@ import { CommunityLinks } from "@/components/community-links";
 import { UserMenu } from "@/components/user-menu";
 import { CommandPalette } from "@/components/command-palette";
 import { ProductUpdates } from "@/components/product-updates";
+import { WhatsAppAlertCenter } from "@/components/whatsapp-monitor";
 import { appShellExtensions } from "@/lib/extensions/app-shell";
 import { CurrentUserContext, isManager } from "@/lib/current-user";
 import type { User } from "@/types";
@@ -158,6 +159,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link href={settingsEntry.href} className={pathname.startsWith(settingsEntry.href) ? "active" : ""} title={t(settingsEntry.labelKey)} onClick={() => setMobileOpen(false)}><settingsEntry.icon size={18} /><span>{t(settingsEntry.labelKey)}</span></Link>
         </nav>
         <div className="sidebar-bottom">
+          <WhatsAppAlertCenter key={`${user.agency.id}:${user.id}`} onNavigate={() => setMobileOpen(false)} />
           <ProductUpdates key={`${user.agency.id}:${user.id}`} audienceKey={`${user.agency.id}:${user.id}`} onNavigate={() => setMobileOpen(false)} />
           <CommunityLinks onNavigate={() => setMobileOpen(false)} />
           <UserMenu name={user.name} detail={user.email} onLogout={logout} />

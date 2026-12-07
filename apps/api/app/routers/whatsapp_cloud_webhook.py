@@ -231,11 +231,19 @@ def _apply_delivery_status(db: Session, channel: WhatsAppCloudChannel, status: d
         select(Message)
         .join(Conversation, Conversation.id == Message.conversation_id)
         .where(Message.external_message_id == wamid, Conversation.whatsapp_cloud_channel_id == channel.id)
+        .with_for_update(of=Message)
+        .execution_options(populate_existing=True)
     )
     if not message:
+        db.rollback()
         return
     if _DELIVERY_ORDER[state] < _DELIVERY_ORDER.get(message.delivery_status or "", 0):
+        db.rollback()
         return
+    if message.delivery_status != state or message.delivery_status_at is None:
+        from ..services.social_inbound import event_time
+        received_at = now_utc()
+        message.delivery_status_at = min(event_time(status.get("timestamp")) or received_at, received_at)
     message.delivery_status = state
     message.delivery_error = error
     db.commit()
