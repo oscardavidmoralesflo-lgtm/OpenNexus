@@ -6,18 +6,27 @@ const cases = {
 const demos = {
   tienda: {
     business: "Casa Loma", assistant: "Mara", widget: "bb1f8a309d6f4430bb78c5bfcc992b29",
-    title: "Compra un regalo en Casa Loma.",
-    description: "Pregúntale a Mara qué puedes regalar por menos de $40.000. Después dile que necesitas envío en Manizales y mira cómo ajusta el total."
+    title: "Tienda Casa Loma",
+    description: "Elige una pregunta del chat o pídele a Mara un regalo por menos de $40.000.",
+    contactTitle: "¿Cómo respondería en tu tienda?",
+    contactHint: "Cuéntanos qué vendes y cuál es la pregunta que más recibes.",
+    contactMessage: "Hola, vi la demo de tienda de NexusChat. Quiero saber cómo respondería las preguntas sobre productos y envíos de mi negocio. ¿Qué necesitan para cotizarme?"
   },
   servicio: {
     business: "Taller Nube", assistant: "Nico", widget: "7c3f5231fe1541ff86bd0dfc5e843277",
-    title: "Cuéntale a Nico qué le pasa a tu portátil.",
-    description: "Imagina que tu computador se calienta y se apaga. Escríbele a Nico, pregunta cuánto cuesta revisarlo y averigua cuándo podrías llevarlo al taller."
+    title: "Servicio técnico Taller Nube",
+    description: "Elige una pregunta o dile a Nico que tu portátil se apaga y pregúntale cuánto cuesta revisarlo.",
+    contactTitle: "¿Cómo atendería las consultas de tu empresa?",
+    contactHint: "Cuéntanos qué servicio prestas y qué necesitas saber antes de cotizar.",
+    contactMessage: "Hola, vi la demo de servicios de NexusChat. Quiero orientar las consultas de mis clientes antes de cotizar. ¿Cómo lo configuraríamos y cuánto costaría?"
   },
   agenda: {
     business: "Estudio Brisa", assistant: "Lina", widget: "0e9270c69e08441da8ec74294158c3ab",
-    title: "Reserva un corte en Estudio Brisa.",
-    description: "Pregúntale a Lina cuánto cuesta el corte con barba y qué hora tiene libre mañana. Puedes completar una reserva de prueba con un nombre inventado."
+    title: "Salón Estudio Brisa",
+    description: "Pregúntale a Lina por un corte mañana. Puedes reservar con un nombre inventado.",
+    contactTitle: "¿Cómo funcionaría con tu agenda?",
+    contactHint: "Dinos qué servicios agendas y cómo suelen pedirte una cita.",
+    contactMessage: "Hola, vi la demo de citas de NexusChat. Mi negocio trabaja con reservas. ¿Qué opciones tienen para mi agenda?"
   }
 };
 
@@ -32,7 +41,12 @@ function selectBusiness(key) {
   document.getElementById("outcome").textContent = outcome;
   document.getElementById("demo-title").textContent = demo.title;
   document.getElementById("demo-description").textContent = demo.description;
-  document.getElementById("demo-business").textContent = demo.business;
+  document.getElementById("example-action").firstChild.textContent = "Conversar con " + demo.assistant + " en vivo ";
+  document.getElementById("followup-title").textContent = demo.contactTitle;
+  document.getElementById("followup-description").textContent = demo.contactHint;
+  document.getElementById("followup-web").href = "https://web.whatsapp.com/send?phone=573133247071&text=" + encodeURIComponent(demo.contactMessage);
+  document.getElementById("followup-link").href =
+    "https://wa.me/573133247071?text=" + encodeURIComponent(demo.contactMessage);
   document.getElementById("booking-info").hidden = key !== "agenda";
   for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.case === key));
 
@@ -51,6 +65,8 @@ function selectBusiness(key) {
 for (const button of buttons) {
   button.addEventListener("click", () => selectBusiness(button.dataset.case));
 }
+const requestedDemo = new URLSearchParams(window.location.search).get("demo");
+if (Object.hasOwn(demos, requestedDemo)) selectBusiness(requestedDemo);
 const viewButtons = document.querySelectorAll("[data-view]");
 for (const button of viewButtons) {
   button.addEventListener("click", () => {

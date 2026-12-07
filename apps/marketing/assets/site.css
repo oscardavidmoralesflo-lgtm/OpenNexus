@@ -68,3 +68,35 @@ h3 { font-size: clamp(21px, 1.75vw, 26px); }
 }
 
 .operator{background:white}.operator-grid{display:grid;grid-template-columns:1fr 1.15fr;gap:9%;align-items:center;padding-block:72px}.desk{border:1px solid var(--line);border-radius:16px;overflow:hidden}.desk-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;background:#25203e;color:white}.desk-head small{color:#ded9ef}.desk-body{padding:22px;min-height:235px}.desk-body h3{font-size:1.3rem}.desk-body p{color:#514a62;margin-bottom:0}.desk-body blockquote{margin:15px 0;padding:12px 16px;border-left:3px solid #8173c9;background:#f3f0fe}.desk-body dl div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0}.desk-body dd{margin:0;font-weight:600}@media(max-width:760px){.operator-grid{grid-template-columns:1fr;gap:22px;padding-block:42px}.desk-body{padding:17px}}
+.example-action {
+  display:flex; align-items:center; justify-content:space-between; min-height:48px;
+  padding:10px 22px; border-top:1px solid var(--line); color:#4133a6;
+  background:white; font-weight:650;
+}
+.demo-followup {
+  grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:24px;
+  padding:22px 24px; background:#fff; border:1px solid var(--line); border-radius:14px;
+}
+.demo-followup h3 {font-size:1.35rem}
+.demo-followup p {margin:4px 0 0;color:#514a62}
+.demo-followup .button {flex-shrink:0}
+.demo-grid {row-gap:24px}
+.questions a {color:#4231a5;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:760px) {
+  .demo-grid {gap:16px;padding-block:30px}
+  .demo-choices {margin:12px 0}
+  .demo-context h3 {font-size:1.15rem}
+  .demo-context p {line-height:1.45}
+  .demo-followup {display:block;padding:17px}
+  .demo-followup .button {margin-top:13px}
+}
+.header-tools {display:flex;align-items:center;gap:14px}
+.mobile-plans {display:none}
+@media(max-width:760px) {
+  .mobile-plans {display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+  .nav {gap:8px}
+  .header-tools {gap:10px;font-size:.875rem}
+  .access {padding:8px 12px}
+}
+.contact-actions {display:flex;flex-shrink:0;flex-direction:column;align-items:flex-start;gap:3px}
+.web-fallback {display:inline-flex;align-items:center;min-height:40px;font-size:.88rem;text-decoration:underline;text-underline-offset:3px;color:#44359c}
