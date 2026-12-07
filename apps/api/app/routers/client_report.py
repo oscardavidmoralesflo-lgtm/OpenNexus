@@ -1,7 +1,7 @@
 """The monthly report an agency hands each client: what the AI did for them.
 
-One month of one client's conversations (playground rehearsals left out),
-next to the month before, with the AI cost and an estimate of the time saved.
+One month of a client's conversations and WhatsApp bookings, next to the
+month before, with the AI cost and an estimate of the time saved.
 The web app prints it with the client's logo as a page or a PDF.
 """
 
@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import get_current_user
-from ..models import Agent, Client, Conversation, UsageRecord, User
+from ..models import Agent, Appointment, Client, Conversation, UsageRecord, User
 from ..services.report_operations import ConversationFilters, operations, safe_tz
 
 router = APIRouter(prefix="/clients", tags=["Client report"])
@@ -58,6 +58,27 @@ def _summary(db: Session, client: Client, start: date) -> dict:
                UsageRecord.created_at >= since, UsageRecord.created_at < until, UsageRecord.purpose != "test",
                or_(Conversation.id.is_(None), Conversation.channel != "playground"))
     ) or 0
+    bookings = db.execute(
+        select(
+            func.count().label("created"),
+            func.count().filter(Appointment.status == "confirmed").label("confirmed"),
+            func.count().filter(Appointment.status == "completed").label("completed"),
+            func.count().filter(Appointment.status == "cancelled").label("cancelled"),
+            func.count().filter(Appointment.status == "no_show").label("no_show"),
+        )
+        .select_from(Appointment)
+        .join(Conversation, Conversation.id == Appointment.conversation_id)
+        .where(
+            Appointment.agency_id == client.agency_id,
+            Appointment.client_id == client.id,
+            Appointment.source == "agent",
+            Appointment.created_at >= since,
+            Appointment.created_at < until,
+            Conversation.agency_id == client.agency_id,
+            Conversation.client_id == client.id,
+            Conversation.channel.in_(("whatsapp", "whatsapp_cloud")),
+        )
+    ).mappings().one()
     totals = report["totals"]
     return {
         "month": start.strftime("%Y-%m"),
@@ -66,6 +87,7 @@ def _summary(db: Session, client: Client, start: date) -> dict:
         "by_day": [{"day": row["day"], "conversations": row["conversations"]} for row in report["by_period"]],
         "ai_cost_usd": round(float(cost), 4),
         "hours_saved": round(totals["ai_replies"] * MINUTES_PER_REPLY / 60, 1),
+        "whatsapp_bookings": dict(bookings),
     }
 
 
@@ -86,6 +108,7 @@ def monthly_report(
         "client": {"id": str(client.id), "name": client.name, "logo_url": client.logo_url},
         "agency": {"name": user.agency.name, "logo_url": user.agency.logo_url, "brand_color": user.agency.brand_color},
         "minutes_per_reply": MINUTES_PER_REPLY,
+        "in_progress": start == today.replace(day=1),
         "current": _summary(db, client, start),
         "previous": _summary(db, client, previous),
     }

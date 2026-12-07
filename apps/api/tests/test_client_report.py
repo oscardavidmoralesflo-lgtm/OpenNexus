@@ -3,11 +3,12 @@
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import uuid
+from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.models import Conversation, Message, UsageRecord
+from app.models import Appointment, Conversation, Message, UsageRecord
 from conftest import TestingSession
 from tests.conftest import login_legacy_owner
 
@@ -58,3 +59,47 @@ def test_report_counts_one_client_month_without_rehearsals(authenticated_client:
     stranger = TestClient(app)
     login_legacy_owner(stranger)
     assert stranger.get(f"/api/clients/{customer['id']}/monthly-report").status_code == 404
+
+
+def test_report_attributes_recorded_appointments_to_whatsapp_and_the_client(authenticated_client: TestClient):
+    client = authenticated_client
+    customer = client.post("/api/clients", json={"name": "Studio", "timezone": "America/Bogota"}).json()
+    other = client.post("/api/clients", json={"name": "Another studio"}).json()
+    agent = client.post("/api/agents", json={"client_id": customer["id"], "name": "Host"}).json()
+    other_agent = client.post("/api/agents", json={"client_id": other["id"], "name": "Other host"}).json()
+    threads = [
+        client.post("/api/conversations", json={"agent_id": item["id"]}).json()["id"]
+        for item in (agent, agent, agent, other_agent)
+    ]
+    first = datetime(2026, 10, 1, 5, tzinfo=timezone.utc)
+    with TestingSession() as db:
+        qr, cloud, rehearsal, outside = [db.get(Conversation, uuid.UUID(item)) for item in threads]
+        qr.channel, cloud.channel, outside.channel = "whatsapp", "whatsapp_cloud", "whatsapp"
+
+        def add(thread, status, *, source="agent", created=first):
+            db.add(Appointment(
+                agency_id=thread.agency_id, client_id=thread.client_id, agent_id=thread.agent_id,
+                conversation_id=thread.id, starts_at=first + timedelta(days=12),
+                ends_at=first + timedelta(days=12, minutes=30), status=status, source=source, created_at=created,
+            ))
+
+        add(qr, "confirmed")
+        add(cloud, "completed")
+        add(qr, "cancelled")
+        add(cloud, "no_show")
+        add(qr, "completed", created=first - timedelta(seconds=1))  # Previous month in the client's time zone.
+        add(qr, "confirmed", source="team")
+        add(rehearsal, "completed")
+        add(outside, "completed")
+        db.commit()
+
+    path = f"/api/clients/{customer['id']}/monthly-report"
+    report = client.get(path, params={"month": "2026-10"}).json()
+    assert report["current"]["whatsapp_bookings"] == {
+        "created": 4, "confirmed": 1, "completed": 1, "cancelled": 1, "no_show": 1,
+    }
+    assert report["previous"]["whatsapp_bookings"] == {
+        "created": 1, "confirmed": 0, "completed": 1, "cancelled": 0, "no_show": 0,
+    }
+    current_month = datetime.now(ZoneInfo("America/Bogota")).strftime("%Y-%m")
+    assert client.get(path, params={"month": current_month}).json()["in_progress"]

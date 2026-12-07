@@ -3094,6 +3094,12 @@ textarea[data-overflow="true"]::-webkit-scrollbar-thumb { border-radius: 8px; ba
 .client-report-kpi span.up { color: #137a48; }
 .client-report-kpi span.down { color: #b23a3a; }
 .client-report-kpi p { margin: 0; color: #7a8294; font-size: 11.5px; }
+.client-report-bookings { margin-top: 20px; padding: 14px 16px; border: 1px solid #e3e7ef; border-radius: 12px; break-inside: avoid; }
+.client-report-bookings h2 { margin: 0; color: #14213d; font-size: 14px; }
+.client-report-bookings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px 14px; margin: 10px 0; }
+.client-report-bookings-grid dt { color: #5b6476; font-size: 12px; }
+.client-report-bookings-grid dd { margin: 3px 0 0; color: #14213d; font-size: 21px; font-weight: 700; }
+.client-report-bookings > p { margin: 0; color: #5b6476; font-size: 11.5px; }
 .client-report-block { margin-top: 24px; }
 .client-report-block h2 { margin: 0 0 10px; font-size: 14px; color: #14213d; }
 .client-report-chart { height: 120px; display: flex; align-items: flex-end; gap: 3px; padding: 8px 0; border-bottom: 1px solid #e3e7ef; }
