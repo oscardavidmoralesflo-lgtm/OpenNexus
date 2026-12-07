@@ -1329,7 +1329,15 @@ class RepliesPage(BaseModel):
     total: int
 
 
+class DemoConversion(BaseModel):
+    sector: Literal["store", "service", "booking"]
+    tried: int
+    followed: int
+    attributed: int
+
+
 class LandingMetrics(BaseModel):
+    demos: list[DemoConversion]
     views: int
     visitors: int
     store: int

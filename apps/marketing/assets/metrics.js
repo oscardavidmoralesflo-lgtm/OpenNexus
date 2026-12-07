@@ -25,15 +25,12 @@
   }
   document.addEventListener("click", trackContact, true);
   document.addEventListener("auxclick", event => { if (event.button === 1) trackContact(event); }, true);
-  const tried = new Set();
   const sectors = {tienda:"demo_store", servicio:"demo_service", agenda:"demo_booking"};
   window.addEventListener("message", event => {
     if (event.origin !== location.origin || event.data?.type !== "nexuschat-demo-message-accepted") return;
     const frame = [...document.querySelectorAll("#live-chats iframe[data-widget]")].find(f => f.contentWindow === event.source);
     const kind = frame && sectors[frame.dataset.widget];
-    if (!kind || tried.has(kind)) return;
-    tried.add(kind);
-    record(kind);
+    if (kind) record(kind);
   });
 })();
 

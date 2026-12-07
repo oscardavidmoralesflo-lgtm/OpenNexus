@@ -3343,3 +3343,11 @@ textarea[data-overflow="true"]::-webkit-scrollbar-thumb { border-radius: 8px; ba
 .landing-stats small,.landing-stats strong {display:block}
 .landing-stats small {color:var(--muted)}
 .landing-stats strong {font-size:1.5rem;font-variant-numeric:tabular-nums}
+.demo-funnel { margin: 0 16px 16px; }
+.demo-funnel h4 { margin: 0; }
+.demo-funnel p { color: var(--muted); font-size: .875rem; margin: .5rem 0; }
+.funnel-scroll { max-width: 100%; overflow-x: auto; }
+.demo-funnel table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.demo-funnel th, .demo-funnel td { padding: .65rem .5rem; text-align: right; border-bottom: 1px solid var(--line); }
+.demo-funnel th:first-child { text-align: left; }
+.demo-funnel thead th, .demo-funnel small { color: var(--muted); font-size: .8rem; }
