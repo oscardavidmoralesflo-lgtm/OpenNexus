@@ -3337,3 +3337,9 @@ textarea[data-overflow="true"]::-webkit-scrollbar-thumb { border-radius: 8px; ba
 .wa-setup-checklist > li > strong { font-size: 13px; }
 .wa-setup-checklist > li > button { margin-top: 7px; }
 .wa-setup-checklist > li > .wa-inbound-success { margin-top: 8px; color: var(--green-text); font-weight: 600; }
+
+.landing-stats {display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;padding:0 16px 16px}
+.landing-stats > div {padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2)}
+.landing-stats small,.landing-stats strong {display:block}
+.landing-stats small {color:var(--muted)}
+.landing-stats strong {font-size:1.5rem;font-variant-numeric:tabular-nums}

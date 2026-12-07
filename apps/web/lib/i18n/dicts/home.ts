@@ -1,5 +1,17 @@
 // UI strings for the "home" area. Fill `en` and mirror it in `es`.
 const en = {
+  landing: {
+    "title": "Landing performance",
+    "help": "Unique visitors are estimated by browser. A demo counts after a message is accepted. WhatsApp counts outbound clicks across both contact links.",
+    "visitors": "Unique visitors",
+    "views": "Page views",
+    "store": "Tried the store demo",
+    "service": "Tried the services demo",
+    "booking": "Tried the booking demo",
+    "clickers": "Visitors who clicked WhatsApp",
+    "clicks": "Total WhatsApp clicks",
+    "error": "Landing metrics could not be loaded."
+} ,
   head: {
     eyebrow: "Agency overview",
     title: "Hello 👋",
@@ -67,6 +79,18 @@ const en = {
 };
 
 const es: typeof en = {
+  landing: {
+    "title": "Resultados de la landing",
+    "help": "Los visitantes se estiman por navegador. Una demo cuenta al enviar un mensaje. WhatsApp incluye los clics para abrir la aplicación y la versión web.",
+    "visitors": "Visitantes únicos",
+    "views": "Vistas de página",
+    "store": "Probaron tienda",
+    "service": "Probaron servicios",
+    "booking": "Probaron citas",
+    "clickers": "Visitantes que hicieron clic en WhatsApp",
+    "clicks": "Clics totales a WhatsApp",
+    "error": "No se pudieron cargar las métricas de la landing."
+} ,
   head: {
     eyebrow: "Resumen de agencia",
     title: "Hola 👋",

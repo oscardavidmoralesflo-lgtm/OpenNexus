@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import get_current_user
 from ..models import Agent, Client, Conversation, Message, SocialChannel, UsageRecord, User, WhatsAppChannel, WhatsAppCloudChannel, now_utc
+from .landing import landing_totals
 from ..schemas import DashboardMetrics, DashboardOut
 
 
@@ -151,6 +152,7 @@ def dashboard_metrics(
 
     return {
         "conversations": int(total or 0),
+        "landing": landing_totals(db, agency_id, since),
         "ai_resolved": int(ai_resolved or 0),
         "ai_resolved_pct": round(100 * int(ai_resolved or 0) / total, 1) if total else 0.0,
         "first_reply_median_s": round(float(first_reply), 1) if first_reply is not None else None,

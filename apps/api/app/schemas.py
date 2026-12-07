@@ -1329,7 +1329,18 @@ class RepliesPage(BaseModel):
     total: int
 
 
+class LandingMetrics(BaseModel):
+    views: int
+    visitors: int
+    store: int
+    service: int
+    booking: int
+    clicks: int
+    clickers: int
+
+
 class DashboardMetrics(BaseModel):
+    landing: LandingMetrics
     conversations: int = 0
     ai_resolved: int = 0
     ai_resolved_pct: float = 0.0

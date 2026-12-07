@@ -29,6 +29,7 @@ from .routers import (
     dashboard,
     domains,
     industries,
+    landing,
     integrations,
     mcp,
     mobile,
@@ -152,6 +153,7 @@ def health():
     return {"status": "ok"}
 
 
+app.include_router(landing.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
 app.include_router(team.public_router, prefix="/api")
 app.include_router(team.router, prefix="/api")

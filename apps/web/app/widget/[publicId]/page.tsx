@@ -291,6 +291,7 @@ export default function WidgetPage() {
     setMessages((current) => [...current, { role: "user", content, created_at: new Date().toISOString() }]);
     try {
       const sent = await api<Reply>(`/widget/${publicId}/messages`, { method: "POST", body: JSON.stringify({ session_id: session, content }) });
+      if (window.parent !== window) window.parent.postMessage({ type: "nexuschat-demo-message-accepted" }, location.origin);
       if (!caseId || (sent.conversation_id && sent.conversation_id !== caseId)) {
         // First message of a fresh chat: adopt the new case, then pull its reply.
         setCaseId(sent.conversation_id ?? null);
@@ -313,6 +314,7 @@ export default function WidgetPage() {
       data.append("file", file);
       if (caption) data.append("caption", caption);
       const result = await api<Reply>(`/widget/${publicId}/media`, { method: "POST", body: data });
+      if (window.parent !== window) window.parent.postMessage({ type: "nexuschat-demo-message-accepted" }, location.origin);
       if (inputRef.current) inputRef.current.value = "";
       if (result.conversation_id && result.conversation_id !== caseId) setCaseId(result.conversation_id);
       if (result.messages.length) { lastAtRef.current = latestStamp(result.messages); setMessages(result.messages); }

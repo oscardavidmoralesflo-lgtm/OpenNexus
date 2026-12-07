@@ -64,6 +64,17 @@ class Agency(Base):
         return f"/api/agency/logo?v={int(self.created_at.timestamp())}" if self.logo_data else None
 
 
+class LandingEvent(Base):
+    __tablename__ = "landing_events"
+    __table_args__ = (Index("ix_landing_agency_time", "agency_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    agency_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agencies.id", ondelete="CASCADE"))
+    visitor_id: Mapped[uuid.UUID] = mapped_column()
+    kind: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (UniqueConstraint("email", name="uq_users_email"),)
