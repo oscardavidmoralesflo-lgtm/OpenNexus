@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import json
 import uuid
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -314,7 +315,7 @@ def test_reply_quote_gesture_quotes_the_visitor_message(authenticated_client: Te
 
 def test_receipts_land_on_the_outbound_message(authenticated_client: TestClient, monkeypatch):
     client = authenticated_client
-    _customer, _agent, channel = _setup_channel(client)
+    customer, _agent, channel = _setup_channel(client)
     monkeypatch.setattr(whatsapp_inbound_service, "run_completion", AsyncMock(return_value=ai_service.Completion(text="Hi")))
     monkeypatch.setattr(webhook_router, "send_text", AsyncMock(return_value="wamid.out-1"))
     _post_signed(client, channel["id"], _webhook_payload([{"from": "5730011", "id": "wamid.in-1", "type": "text", "text": {"body": "Hola"}}]))
@@ -326,17 +327,60 @@ def test_receipts_land_on_the_outbound_message(authenticated_client: TestClient,
     def outbound():
         return [m for m in client.get(f"/api/conversations/{conversation_id}").json()["messages"] if m["sender_type"] == "ai"][-1]
 
+    def health():
+        response = client.get("/api/whatsapp-monitor", params={"client_id": customer["id"]})
+        assert response.status_code == 200, response.text
+        return response.json()[0]
+
     assert outbound()["delivery_status"] is None
+    assert health()["last_inbound_at"]
     _post_signed(client, channel["id"], receipt("delivered"))
     assert outbound()["delivery_status"] == "delivered"
+    assert health()["last_delivery_at"]
     # A late "sent" never rolls the state back.
     _post_signed(client, channel["id"], receipt("sent"))
     assert outbound()["delivery_status"] == "delivered"
     _post_signed(client, channel["id"], receipt("read"))
     assert outbound()["delivery_status"] == "read"
-    _post_signed(client, channel["id"], receipt("failed", errors=[{"code": 131047, "message": "Re-engagement message"}]))
+    failed_at = now_utc().replace(microsecond=0) - timedelta(minutes=10)
+    failure = receipt("failed", timestamp=str(int(failed_at.timestamp())), errors=[{"code": 131047, "message": "Re-engagement message"}])
+    assert _post_signed(client, channel["id"], failure, secret="invalid").status_code == 403
+    assert client.get("/api/whatsapp-monitor").json() == []
+    _post_signed(client, channel["id"], failure)
     failed = outbound()
     assert failed["delivery_status"] == "failed" and "131047" in failed["delivery_error"]
+    alert = client.get("/api/whatsapp-monitor").json()
+    assert len(alert) == 1 and alert[0]["id"] == channel["id"]
+    assert alert[0]["disconnected_at"] is None and alert[0]["failed_receipts"] == 1
+    _post_signed(client, channel["id"], receipt("failed", timestamp=str(int(now_utc().timestamp()))))
+    assert client.get("/api/whatsapp-monitor").json() == alert
+
+
+def test_cloud_connection_check_only_alerts_on_confirmed_loss(authenticated_client: TestClient, monkeypatch):
+    from conftest import TestingSession
+
+    from app.models import WhatsAppCloudChannel
+    from app.services import whatsapp_coexistence, whatsapp_health
+
+    client = authenticated_client
+    _customer, _agent, channel = _setup_channel(client)
+    with TestingSession() as db:
+        line = db.get(WhatsAppCloudChannel, uuid.UUID(channel["id"]))
+        line.status = "connected"
+        line.last_connected_at = now_utc()
+        db.commit()
+    monkeypatch.setattr(whatsapp_health, "new_session", TestingSession)
+
+    check = AsyncMock(return_value=SimpleNamespace(status_code=503, json=lambda: {"error": {"message": "unavailable"}}))
+    monkeypatch.setattr(whatsapp_coexistence, "graph_request", check)
+    asyncio.run(whatsapp_health.check_cloud_connections())
+    assert client.get("/api/whatsapp-monitor").json() == []
+
+    check.return_value = SimpleNamespace(status_code=401, json=lambda: {"error": {"code": 190}})
+    asyncio.run(whatsapp_health.check_cloud_connections())
+    [alert] = client.get("/api/whatsapp-monitor").json()
+    assert alert["id"] == channel["id"] and alert["status"] == "disconnected"
+    assert alert["disconnected_at"] and not alert["last_failure_at"]
 
 
 def test_webhook_failed_status_stays_off_the_channel(authenticated_client: TestClient):

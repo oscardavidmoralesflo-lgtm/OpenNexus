@@ -420,6 +420,9 @@ class WhatsAppChannel(Base):
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     last_connected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    connection_lost_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_delivery_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_send_failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
@@ -1075,6 +1078,7 @@ class Message(Base):
     # read | failed, as Meta's receipts report it. None until the first one.
     delivery_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
     delivery_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    delivery_status_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # The business's emoji reaction to this (visitor) message, mirrored in the
     # portal so operators see the same gesture the customer saw on WhatsApp.
     reaction: Mapped[str | None] = mapped_column(String(16), nullable=True)

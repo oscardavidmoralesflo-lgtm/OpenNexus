@@ -16,6 +16,7 @@ import { billing } from "./dicts/billing";
 import { phone } from "./dicts/phone";
 import { telegram } from "./dicts/telegram";
 import { updates } from "./dicts/updates";
+import { whatsappMonitor } from "./dicts/whatsapp-monitor";
 
 // Spanish dictionary. Composed from the same modules; typed as Dictionary so it
 // must mirror the exact shape of `en` (each area's `es` mirrors its own `en`).
@@ -37,4 +38,5 @@ export const es: Dictionary = {
   phone: phone.es,
   telegram: telegram.es,
   updates: updates.es,
+  whatsappMonitor: whatsappMonitor.es,
 };
