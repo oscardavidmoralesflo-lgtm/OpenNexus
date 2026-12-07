@@ -13,6 +13,12 @@ import { portal } from "./dicts/portal";
 import { inbox } from "./dicts/inbox";
 import { tools } from "./dicts/tools";
 import { reports } from "./dicts/reports";
+import { sandbox } from "./dicts/sandbox";
+import { billing } from "./dicts/billing";
+import { phone } from "./dicts/phone";
+import { telegram } from "./dicts/telegram";
+import { updates } from "./dicts/updates";
+import { whatsappMonitor } from "./dicts/whatsapp-monitor";
 
 export const en = {
   ...core.en,
@@ -27,6 +33,12 @@ export const en = {
   inbox: inbox.en,
   tools: tools.en,
   reports: reports.en,
+  sandbox: sandbox.en,
+  billing: billing.en,
+  phone: phone.en,
+  telegram: telegram.en,
+  updates: updates.en,
+  whatsappMonitor: whatsappMonitor.en,
 };
 
 export type Dictionary = typeof en;

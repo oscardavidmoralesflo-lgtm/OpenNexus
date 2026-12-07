@@ -7,10 +7,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..database import get_db
-from ..services.conversation_state import cancel_follow_up, exchanged_only
+from ..services.conversation_state import cancel_follow_up, exchanged_only, resolve_without_a_person
 from ..models import Agency, Agent, Client, Conversation, Message, MessageAttachment, WidgetChannel, now_utc
 from ..ratelimit import public_asset_rate_limit, widget_poll_rate_limit, widget_rate_limit
-from ..schemas import WidgetConfigOut, WidgetMessageIn, WidgetReply
+from ..schemas import WidgetConfigOut, WidgetMessageIn, WidgetReply, WidgetSessionIn
 from ..services.attachments import (
     MAX_ATTACHMENT_BYTES,
     MAX_WIDGET_ATTACHMENTS,
@@ -23,9 +23,12 @@ from ..services.attachments import (
     store_attachment,
 )
 from ..services.tools import run_completion
+from ..services.booking import BookingChanges, apply_bookings, booking_conflict_reply, build_booking_specs
+from ..services.pipeline import StageChanges, apply_stage, build_stage_spec
 from ..services.capture import apply_captures, build_capture_spec, capture_context, field_definitions
 from ..services.follow_ups import after_agent_reply
 from ..services.resolution import build_resolution_spec, resolution_prompt
+from ..services.media_library import build_media_spec, media_prompt
 from ..services.knowledge import contact_context, build_system_prompt, llm_turns, retrieve_knowledge
 from ..services.providers import resolve_agent_credentials
 from ..services.usage import record_usage
@@ -167,6 +170,7 @@ def widget_config(public_id: str, db: Session = Depends(get_db)):
         "greeting": channel.greeting,
         "color": channel.color or (agency.brand_color if agency else ""),
         "position": channel.position,
+        "appearance": channel.appearance or {},
         "agency_name": agency.name if agency else "",
         "logo_url": f"/api/widget/{public_id}/logo" if has_logo else None,
     }
@@ -202,6 +206,20 @@ def widget_history(public_id: str, session_id: str, db: Session = Depends(get_db
         "messages": [_message_out(item) for item in _session_messages(db, channel, session_id, conversation_id=conversation.id)],
         "previous": previous,
     }
+
+
+@router.post("/{public_id}/end", response_model=WidgetReply, dependencies=[Depends(widget_rate_limit)])
+def widget_end(public_id: str, payload: WidgetSessionIn, db: Session = Depends(get_db)):
+    """The visitor ends the open case, so their next message starts a new one.
+    The ended case joins their previous chats, and the inbox reads that the
+    contact closed it. Ending with nothing open changes nothing."""
+    channel = _channel(db, public_id)
+    conversation = _open_case(db, channel, payload.session_id)
+    if conversation is not None:
+        conversation.pending_resolution = None
+        resolve_without_a_person(db, conversation, "ended_by_contact", actor=conversation.contact_name or "The contact")
+        db.commit()
+    return widget_history(public_id, payload.session_id, db)
 
 
 @router.get("/{public_id}/conversations/{conversation_id}", response_model=WidgetReply, dependencies=[Depends(widget_rate_limit)])
@@ -292,6 +310,17 @@ async def _widget_ai_reply(db: Session, agent: Agent, conversation: Conversation
     resolution_spec = build_resolution_spec(resolution_holder) if agent.resolve_enabled else None
     if resolution_spec:
         system_content += "\n\n" + resolution_prompt(agent)
+    media_spec = build_media_spec(db, agent)
+    if media_spec:
+        system_content += "\n\n" + media_prompt(agent)
+    booking_changes = BookingChanges()
+    booking_specs, booking_rules = build_booking_specs(db, agent, conversation, booking_changes)
+    if booking_rules:
+        system_content += "\n\n" + booking_rules
+    stage_changes = StageChanges()
+    stage_spec, stage_rules = build_stage_spec(db, agent, conversation, stage_changes)
+    if stage_rules:
+        system_content += "\n\n" + stage_rules
     messages = [
         {"role": "system", "content": system_content},
         *llm_turns(history, agent.prompt_language),
@@ -301,17 +330,21 @@ async def _widget_ai_reply(db: Session, agent: Agent, conversation: Conversation
         completion = await run_completion(
             db, agent, base_url, api_key, messages,
             temperature=agent.temperature, max_tokens=agent.max_tokens,
-            extra_specs=[spec for spec in (capture_spec, resolution_spec) if spec] or None,
+            extra_specs=[*(spec for spec in (capture_spec, resolution_spec, media_spec) if spec), *booking_specs, *([stage_spec] if stage_spec else [])] or None,
         )
     except HTTPException:
         return None
 
     apply_captures(db, conversation, capture_holder, definitions)
+    booked = apply_bookings(db, agent, conversation, booking_changes)
+    conflict = booking_conflict_reply(agent, booking_changes, booked)
+    text = conflict or completion.text
+    apply_stage(db, conversation, stage_changes)
     after_agent_reply(
-        conversation, agent, resolution_holder[-1] if resolution_holder else None, replied=bool(completion.text)
+        conversation, agent, resolution_holder[-1] if resolution_holder and not conflict else None, replied=bool(text)
     )
     conversation.updated_at = now_utc()
-    reply = Message(conversation_id=conversation.id, role="assistant", content=completion.text, sources=knowledge.sources, tool_calls=completion.tool_calls, sender_type="ai", sender_name=agent.name)
+    reply = Message(conversation_id=conversation.id, role="assistant", content=text, sources=knowledge.sources, tool_calls=completion.tool_calls, sender_type="ai", sender_name=agent.name)
     db.add(reply)
     record_usage(db, agent.agency_id, agent.id, agent.provider, agent.model.strip(), completion, conversation=conversation, message=reply)
     if completion.attachments:
@@ -320,7 +353,7 @@ async def _widget_ai_reply(db: Session, agent: Agent, conversation: Conversation
         from ..services.tool_files import persist_reply_files
         persist_reply_files(db, conversation, agent, completion.attachments)
     db.commit()
-    return completion.text
+    return text
 
 
 @router.post("/{public_id}/messages", response_model=WidgetReply, dependencies=[Depends(widget_rate_limit)])

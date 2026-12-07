@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..database import get_db
 from ..deps import get_current_user
-from ..models import Agent, Client, User, WhatsAppCloudChannel, new_public_id, now_utc
-from ..schemas_whatsapp_cloud import WhatsAppCloudChannelOut, WhatsAppCloudChannelUpdate
+from ..models import Agent, Client, Conversation, Message, User, WhatsAppCloudChannel, new_public_id, now_utc
+from ..schemas_whatsapp_cloud import WhatsAppCloudChannelOut, WhatsAppCloudChannelUpdate, WhatsAppCloudInboundStatus
 from ..security import decrypt_secret, encrypt_secret
 from ..services.whatsapp_cloud import verify_phone_number
 
@@ -53,6 +53,8 @@ def _client_agent(db: Session, user: User, client_id: uuid.UUID, agent_id: uuid.
     )
     if not agent:
         raise HTTPException(status_code=400, detail="Select an agent that belongs to this client")
+    if agent.kind == "voice":
+        raise HTTPException(status_code=400, detail="A voice agent answers phone calls only. Choose a chat agent for this channel.")
     return agent
 
 
@@ -120,15 +122,26 @@ def _apply_update(db: Session, user: User, channel: WhatsAppCloudChannel, payloa
         channel.label = (payload.label or "").strip()[:80] or None
     if not channel.coexistence:
         channel.is_enabled = True
+    number_changed = payload.phone_number_id is not None and number != channel.phone_number_id
+    token = (payload.access_token or "").strip()
+    app_secret = (payload.app_secret or "").strip()
+    if number_changed or token or app_secret:
+        channel.status = "disconnected"
+        channel.last_error = None
+    if number_changed:
+        channel.phone_number = None
+        channel.display_name = None
+        channel.quality_rating = None
+        channel.messaging_limit = None
     if payload.phone_number_id is not None:
         channel.phone_number_id = number
     if payload.waba_id is not None:
         channel.waba_id = payload.waba_id.strip() or None
     # Blank secrets keep the stored values, so the form can resubmit safely.
-    if payload.access_token:
-        channel.encrypted_access_token = encrypt_secret(payload.access_token.strip())
-    if payload.app_secret:
-        channel.encrypted_app_secret = encrypt_secret(payload.app_secret.strip())
+    if token:
+        channel.encrypted_access_token = encrypt_secret(token)
+    if app_secret:
+        channel.encrypted_app_secret = encrypt_secret(app_secret)
     channel.updated_at = now_utc()
 
 
@@ -238,6 +251,31 @@ async def connect_channel(ref: uuid.UUID, db: Session = Depends(get_db), user: U
     db.commit()
     db.refresh(channel)
     return _public_channel(channel)
+
+
+@router.get("/channels/{ref}/inbound-status", response_model=WhatsAppCloudInboundStatus)
+def inbound_status(ref: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Report receipt of a live customer message since this number was connected."""
+    channel = _channel_for_user(db, user, ref)
+    if channel.status != "connected" or not channel.is_enabled or channel.last_connected_at is None:
+        return WhatsAppCloudInboundStatus(received_at=None)
+
+    received_at = db.scalar(
+        select(Message.created_at)
+        .join(Conversation, Conversation.id == Message.conversation_id)
+        .where(
+            Conversation.agency_id == user.agency_id,
+            Conversation.whatsapp_cloud_channel_id == channel.id,
+            Message.kind == "message",
+            Message.role == "user",
+            Message.is_historical.is_(False),
+            Message.external_message_id.is_not(None),
+            Message.created_at >= channel.last_connected_at,
+        )
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+    return WhatsAppCloudInboundStatus(received_at=received_at)
 
 
 @router.post("/channels/{ref}/disconnect", response_model=WhatsAppCloudChannelOut)

@@ -1,5 +1,31 @@
 // UI strings for the "home" area. Fill `en` and mirror it in `es`.
 const en = {
+  landing: {
+  "sector": {
+    "store": "Store",
+    "service": "Services",
+    "booking": "Appointments"
+  },
+  "comparison": "From demo to WhatsApp",
+  "sectorTitle": "Demo",
+  "participation": "Tried (% of visitors)",
+  "after": "Clicked later (% of testers)",
+  "credit": "Attributed visitors",
+  "leader": "Most attributed visitors · {names} ({count})",
+  "tie": "Tied for first · {names} ({count} each)",
+  "noLeader": "No demo has an attributed WhatsApp click in this period.",
+  "method": "Each browser counts once per demo. If someone tries several, the last recorded demo before their first subsequent WhatsApp click gets the credit. Visits, trials and clicks must fall in the selected period. A click indicates interest in contacting you.",
+    "title": "Landing performance",
+    "help": "Unique visitors are estimated by browser. A demo counts after a message is accepted. WhatsApp counts outbound clicks across both contact links.",
+    "visitors": "Unique visitors",
+    "views": "Page views",
+    "store": "Tried the store demo",
+    "service": "Tried the services demo",
+    "booking": "Tried the booking demo",
+    "clickers": "Visitors who clicked WhatsApp",
+    "clicks": "Total WhatsApp clicks",
+    "error": "Landing metrics could not be loaded."
+} ,
   head: {
     eyebrow: "Agency overview",
     title: "Hello 👋",
@@ -25,6 +51,16 @@ const en = {
     conversationsCaption: "saved histories",
     channels: "Channels",
     channelsConnected: "{count} connected",
+  },
+  value: {
+    aiResolved: "Resolved by AI",
+    aiResolvedCaption: "{solved} of {total} conversations, no person needed",
+    firstReply: "First reply",
+    firstReplyCaption: "median time to the first answer",
+    aiReplies: "AI replies",
+    aiRepliesCaption: "messages your agents sent",
+    aiCost: "AI cost",
+    aiCostCaption: "provider charges in this period",
   },
   range: { days: "Last {count} days" },
   activity: {
@@ -57,6 +93,32 @@ const en = {
 };
 
 const es: typeof en = {
+  landing: {
+  "sector": {
+    "store": "Tienda",
+    "service": "Servicios",
+    "booking": "Citas"
+  },
+  "comparison": "De la demo a WhatsApp",
+  "sectorTitle": "Demo",
+  "participation": "La probaron (% de visitantes)",
+  "after": "Clic posterior (% de quienes probaron)",
+  "credit": "Interesados atribuidos",
+  "leader": "Más interesados · {names} ({count})",
+  "tie": "Empate en el primer lugar · {names} ({count} por demo)",
+  "noLeader": "Todavía no hay clics en WhatsApp atribuibles a una demo en este período.",
+  "method": "Cada navegador cuenta una vez por demo. Si prueba varias, el primer clic posterior en WhatsApp se atribuye a la última demo registrada antes de ese clic. La visita, la prueba y el clic deben ocurrir en el período elegido. El clic indica intención de contacto.",
+    "title": "Resultados de la landing",
+    "help": "Los visitantes se estiman por navegador. Una demo cuenta al enviar un mensaje. WhatsApp incluye los clics para abrir la aplicación y la versión web.",
+    "visitors": "Visitantes únicos",
+    "views": "Vistas de página",
+    "store": "Probaron tienda",
+    "service": "Probaron servicios",
+    "booking": "Probaron citas",
+    "clickers": "Visitantes que hicieron clic en WhatsApp",
+    "clicks": "Clics totales a WhatsApp",
+    "error": "No se pudieron cargar las métricas de la landing."
+} ,
   head: {
     eyebrow: "Resumen de agencia",
     title: "Hola 👋",
@@ -82,6 +144,16 @@ const es: typeof en = {
     conversationsCaption: "historiales guardados",
     channels: "Canales",
     channelsConnected: "{count} conectados",
+  },
+  value: {
+    aiResolved: "Resuelto por IA",
+    aiResolvedCaption: "{solved} de {total} conversaciones, sin una persona",
+    firstReply: "Primera respuesta",
+    firstReplyCaption: "tiempo mediano hasta la primera respuesta",
+    aiReplies: "Respuestas de IA",
+    aiRepliesCaption: "mensajes que enviaron tus agentes",
+    aiCost: "Costo de IA",
+    aiCostCaption: "cobro del proveedor en este periodo",
   },
   range: { days: "Últimos {count} días" },
   activity: {

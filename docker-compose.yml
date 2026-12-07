@@ -59,6 +59,7 @@ services:
     environment:
       # Used server-side by proxy.ts to resolve custom portal domains.
       BACKEND_INTERNAL_URL: http://api:8000
+      OPENNEXUS_PILOT_WIDGET_ID: ${OPENNEXUS_PILOT_WIDGET_ID:-}
     depends_on:
       api:
         condition: service_healthy

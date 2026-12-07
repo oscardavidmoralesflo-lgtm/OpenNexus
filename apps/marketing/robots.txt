@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /widget/
+Sitemap: https://nexuschat.lat/sitemap.xml
