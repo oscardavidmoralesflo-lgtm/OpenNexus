@@ -210,7 +210,7 @@ func (m *manager) pumpQR(runtime *channelRuntime, qrChan <-chan whatsmeow.QRChan
 			// portal shows a clean disconnected state.
 			m.dropRuntime(runtime)
 			runtime.client.Disconnect()
-			if err := m.api.call(ctx, http.MethodDelete, "/channels/"+runtime.channelID+"/auth", nil, nil, 0); err != nil {
+			if err := m.api.call(ctx, http.MethodDelete, "/channels/"+runtime.channelID+"/auth?reason=pairing_timeout", nil, nil, 0); err != nil {
 				m.log.Errorf("channel %s: could not reset after QR timeout: %v", runtime.channelID, err)
 			}
 			return
@@ -228,15 +228,21 @@ func (m *manager) handleEvent(runtime *channelRuntime, rawEvt any) {
 			return
 		}
 		if err := m.processIncoming(ctx, runtime, evt); err != nil {
-			detail := truncate("Could not process an incoming message: "+err.Error(), 500)
-			m.log.Errorf("channel %s: %s", runtime.channelID, detail)
-			m.statusOrLog(ctx, runtime.channelID, "error", map[string]any{"error": detail})
+			m.log.Errorf("channel %s: could not process an incoming message: %v", runtime.channelID, err)
+		}
+
+	case *events.Receipt:
+		if !runtime.stopped() {
+			m.handleDeliveryReceipt(runtime.channelID, evt)
 		}
 
 	case *events.PairSuccess:
 		m.persistMarker(ctx, runtime)
 
 	case *events.Connected:
+		if runtime.stopped() {
+			return
+		}
 		m.persistMarker(ctx, runtime)
 		extra := map[string]any{}
 		if id := runtime.client.Store.ID; id != nil {
@@ -271,9 +277,38 @@ func (m *manager) handleEvent(runtime *channelRuntime, rawEvt any) {
 		}
 		m.dropRuntime(runtime)
 		m.cache.drop(runtime.channelID)
-		if err := m.api.call(ctx, http.MethodDelete, "/channels/"+runtime.channelID+"/auth", nil, nil, 0); err != nil {
+		if err := m.api.call(ctx, http.MethodDelete, "/channels/"+runtime.channelID+"/auth?reason=unlinked", nil, nil, 0); err != nil {
 			m.log.Errorf("channel %s: could not clear the session after logout: %v", runtime.channelID, err)
 		}
+	}
+}
+
+func (m *manager) handleDeliveryReceipt(channelID string, receipt *events.Receipt) {
+	if receipt.IsFromMe || receipt.IsGroup || len(receipt.MessageIDs) == 0 {
+		return
+	}
+	switch receipt.Type {
+	case types.ReceiptTypeDelivered, types.ReceiptTypeRead:
+		if receipt.Chat.Server == types.DefaultUserServer || receipt.Chat.Server == types.HiddenUserServer {
+			m.reportDelivery(channelID, "confirmed", receipt.Timestamp)
+		}
+	case types.ReceiptTypeServerError:
+		for _, id := range receipt.MessageIDs {
+			if m.echoes.sentByUs(channelID, id) {
+				m.reportDelivery(channelID, "failed", receipt.Timestamp)
+				return
+			}
+		}
+	}
+}
+
+func (m *manager) reportDelivery(channelID, status string, occurredAt time.Time) {
+	if occurredAt.IsZero() {
+		occurredAt = time.Now()
+	}
+	payload := map[string]string{"status": status, "occurred_at": occurredAt.UTC().Format(time.RFC3339Nano)}
+	if err := m.api.call(context.Background(), http.MethodPut, "/channels/"+channelID+"/delivery", payload, nil, 3*time.Second); err != nil {
+		m.log.Warnf("channel %s: could not report delivery %s: %v", channelID, status, err)
 	}
 }
 
@@ -412,7 +447,12 @@ func (m *manager) sendTracked(ctx context.Context, channelID string, client mess
 	return client.SendMessage(ctx, jid, message, whatsmeow.SendRequestExtra{ID: id})
 }
 
-func (m *manager) sendMessage(ctx context.Context, channelID, remoteJID, text string, media *outboundMedia, quoteExternalID string) (string, error) {
+func (m *manager) sendMessage(ctx context.Context, channelID, remoteJID, text string, media *outboundMedia, quoteExternalID string) (messageID string, err error) {
+	defer func() {
+		if err != nil {
+			m.reportDelivery(channelID, "failed", time.Now())
+		}
+	}()
 	runtime := m.runtime(channelID)
 	if runtime == nil || runtime.stopped() {
 		return "", errors.New("WhatsApp is not connected")
@@ -445,6 +485,7 @@ func (m *manager) sendMessage(ctx context.Context, channelID, remoteJID, text st
 	if media != nil && media.kind == "audio" && text != "" {
 		if _, err := m.sendTracked(ctx, channelID, runtime.client, jid, &waE2E.Message{Conversation: proto.String(text)}); err != nil {
 			m.log.Errorf("channel %s: could not send the audio caption: %v", channelID, err)
+			m.reportDelivery(channelID, "failed", time.Now())
 		}
 	}
 	return sent.ID, nil

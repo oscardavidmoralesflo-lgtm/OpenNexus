@@ -4,9 +4,11 @@ import hmac
 import json
 import uuid
 from dataclasses import asdict
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
-from sqlalchemy import select
+from pydantic import AwareDatetime, BaseModel
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from ..config import get_settings
@@ -104,12 +106,13 @@ def _require_bridge(x_bridge_token: str | None = Header(default=None)) -> None:
         raise HTTPException(status_code=401, detail="Invalid internal token")
 
 
-def _internal_channel(db: Session, channel_id: uuid.UUID) -> WhatsAppChannel:
-    channel = db.scalar(
+def _internal_channel(db: Session, channel_id: uuid.UUID, *, lock: bool = False) -> WhatsAppChannel:
+    query = (
         select(WhatsAppChannel)
         .options(joinedload(WhatsAppChannel.agent).joinedload(Agent.client))
         .where(WhatsAppChannel.id == channel_id)
     )
+    channel = db.scalar(query.with_for_update(of=WhatsAppChannel) if lock else query)
     if not channel:
         raise HTTPException(status_code=404, detail="Channel not found")
     return channel
@@ -251,8 +254,15 @@ def save_auth(channel_id: uuid.UUID, payload: WhatsAppInternalAuth, db: Session 
 
 
 @internal_router.delete("/channels/{channel_id}/auth", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(_require_bridge)])
-def clear_auth(channel_id: uuid.UUID, db: Session = Depends(get_db)):
-    channel = _internal_channel(db, channel_id)
+def clear_auth(
+    channel_id: uuid.UUID, reason: Literal["manual", "unlinked", "pairing_timeout"] = "manual",
+    db: Session = Depends(get_db),
+):
+    channel = _internal_channel(db, channel_id, lock=True)
+    if reason == "unlinked" and channel.last_connected_at:
+        channel.connection_lost_at = channel.connection_lost_at or now_utc()
+    elif reason == "manual":
+        channel.connection_lost_at = None
     channel.encrypted_auth_state = None
     channel.encrypted_qr = None
     channel.phone_number = None
@@ -266,7 +276,9 @@ def clear_auth(channel_id: uuid.UUID, db: Session = Depends(get_db)):
 
 @internal_router.put("/channels/{channel_id}/status", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(_require_bridge)])
 def update_status(channel_id: uuid.UUID, payload: WhatsAppInternalStatus, db: Session = Depends(get_db)):
-    channel = _internal_channel(db, channel_id)
+    channel = _internal_channel(db, channel_id, lock=True)
+    if payload.status in {"disconnected", "reconnecting", "error"} and channel.is_enabled and channel.last_connected_at:
+        channel.connection_lost_at = channel.connection_lost_at or now_utc()
     channel.status = payload.status
     if payload.phone_number is not None:
         channel.phone_number = payload.phone_number
@@ -295,8 +307,26 @@ def update_status(channel_id: uuid.UUID, payload: WhatsAppInternalStatus, db: Se
             channel.is_enabled = False
         else:
             channel.last_connected_at = now_utc()
+            channel.connection_lost_at = None
             channel.is_enabled = True
     channel.updated_at = now_utc()
+    db.commit()
+
+
+class WhatsAppBridgeDelivery(BaseModel):
+    status: Literal["confirmed", "failed"]
+    occurred_at: AwareDatetime
+
+
+@internal_router.put("/channels/{channel_id}/delivery", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(_require_bridge)])
+def update_delivery(channel_id: uuid.UUID, payload: WhatsAppBridgeDelivery, db: Session = Depends(get_db)):
+    field = WhatsAppChannel.last_delivery_at if payload.status == "confirmed" else WhatsAppChannel.last_send_failed_at
+    occurred_at = min(payload.occurred_at, now_utc())
+    db.execute(
+        update(WhatsAppChannel)
+        .where(WhatsAppChannel.id == channel_id, or_(field.is_(None), field < occurred_at))
+        .values({field: occurred_at})
+    )
     db.commit()
 
 

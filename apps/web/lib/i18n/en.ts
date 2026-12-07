@@ -18,6 +18,7 @@ import { billing } from "./dicts/billing";
 import { phone } from "./dicts/phone";
 import { telegram } from "./dicts/telegram";
 import { updates } from "./dicts/updates";
+import { whatsappMonitor } from "./dicts/whatsapp-monitor";
 
 export const en = {
   ...core.en,
@@ -37,6 +38,7 @@ export const en = {
   phone: phone.en,
   telegram: telegram.en,
   updates: updates.en,
+  whatsappMonitor: whatsappMonitor.en,
 };
 
 export type Dictionary = typeof en;

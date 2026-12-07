@@ -1,4 +1,4 @@
-"""Build the static Agentaria landing page.
+"""Build the static Open Nexus landing page.
 
 The page is one template (template.html) filled from one copy file per
 language (copy/<lang>.json). Spanish is served at the root and English under
@@ -27,8 +27,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LANGUAGES = {"es": "", "en": "en/"}  # language -> path under public/
 DEFAULT_LINKS = {
-    "app_url": "https://app.agentaria.com/login",
-    "demo_url": "mailto:hello@agentaria.com?subject=Agentaria%20demo",
+    "app_url": "https://51-81-85-214.sslip.io/login",
+    "demo_url": "mailto:hello@example.com?subject=Open%20Nexus%20demo",
     "privacy_url": "#",
     "terms_url": "#",
 }

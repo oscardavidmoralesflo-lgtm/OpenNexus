@@ -39,6 +39,7 @@ from .routers import (
     sandbox,
     whatsapp,
     whatsapp_cloud,
+    whatsapp_monitor,
     template_webhooks,
     whatsapp_cloud_webhook,
     widget,
@@ -110,20 +111,22 @@ async def _follow_up_loop() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     from .services.social_worker import start_worker, stop_worker
+    from .services.whatsapp_health import watch_cloud_connections
     start_worker()
     sweeper = asyncio.create_task(_auto_resolve_loop()) if settings.auto_resolve_after_hours > 0 else None
     follow_ups = asyncio.create_task(_follow_up_loop()) if settings.follow_up_sweep_seconds > 0 else None
+    whatsapp_health = asyncio.create_task(watch_cloud_connections())
     try:
         yield
     finally:
         await stop_worker()
-        for task in (sweeper, follow_ups):
+        for task in (sweeper, follow_ups, whatsapp_health):
             if task:
                 task.cancel()
 
 
 app = FastAPI(
-    title="Agentaria API",
+    title="Open Nexus API",
     description="API to manage agencies, clients and AI agents.",
     version="0.3.0",
     lifespan=lifespan,
@@ -174,6 +177,7 @@ app.include_router(portal.router, prefix="/api")
 app.include_router(whatsapp.router, prefix="/api")
 app.include_router(whatsapp.internal_router, prefix="/api")
 app.include_router(whatsapp_cloud.router, prefix="/api")
+app.include_router(whatsapp_monitor.router, prefix="/api")
 app.include_router(whatsapp_cloud_webhook.public_router, prefix="/api")
 app.include_router(template_webhooks.router, prefix="/api")
 app.include_router(template_webhooks.public_router, prefix="/api")

@@ -1,6 +1,6 @@
 # AI agents over MCP
 
-Agentaria is also an [MCP](https://modelcontextprotocol.io) server. Claude Code,
+Open Nexus is also an [MCP](https://modelcontextprotocol.io) server. Claude Code,
 Cursor, Codex or any MCP client can connect to your workspace and do what you
 do in the dashboard: read clients and agents, create and tune agents, load
 knowledge, connect tools and test replies.

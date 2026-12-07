@@ -33,7 +33,7 @@
   --accent-soft: #eef1f9;
   --accent-line: #cbd4ea;
   --accent-rgb: 20, 33, 61;
-  /* Agentaria signal orange: brand highlights only, never body text. */
+  /* Open Nexus signal orange: brand highlights only, never body text. */
   --brand-accent: #ff5a36;
   --green: #00a67d;
   --green-text: #00866b;
@@ -1770,7 +1770,7 @@ button.back-link { padding: 0; border: 0; background: transparent; cursor: point
   .wa-actions .button, .wa-actions-side { width: 100%; }
 }
 
-/* Agentaria mark: a self-contained SVG tile, shown whole at the icon size. */
+/* Open Nexus mark: a self-contained SVG tile, shown whole at the icon size. */
 .brand-icon {
   width: 32px !important;
   height: 32px !important;
@@ -3094,6 +3094,12 @@ textarea[data-overflow="true"]::-webkit-scrollbar-thumb { border-radius: 8px; ba
 .client-report-kpi span.up { color: #137a48; }
 .client-report-kpi span.down { color: #b23a3a; }
 .client-report-kpi p { margin: 0; color: #7a8294; font-size: 11.5px; }
+.client-report-bookings { margin-top: 20px; padding: 14px 16px; border: 1px solid #e3e7ef; border-radius: 12px; break-inside: avoid; }
+.client-report-bookings h2 { margin: 0; color: #14213d; font-size: 14px; }
+.client-report-bookings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px 14px; margin: 10px 0; }
+.client-report-bookings-grid dt { color: #5b6476; font-size: 12px; }
+.client-report-bookings-grid dd { margin: 3px 0 0; color: #14213d; font-size: 21px; font-weight: 700; }
+.client-report-bookings > p { margin: 0; color: #5b6476; font-size: 11.5px; }
 .client-report-block { margin-top: 24px; }
 .client-report-block h2 { margin: 0 0 10px; font-size: 14px; color: #14213d; }
 .client-report-chart { height: 120px; display: flex; align-items: flex-end; gap: 3px; padding: 8px 0; border-bottom: 1px solid #e3e7ef; }
@@ -3294,6 +3300,27 @@ textarea[data-overflow="true"]::-webkit-scrollbar-thumb { border-radius: 8px; ba
 .product-update h3 { margin: 0; font-size: 15px; }
 .product-update p { margin: 7px 0 12px; color: var(--muted); font-size: 13px; line-height: 1.55; }
 .product-updates-mark-all { margin-top: 12px; }
+.whatsapp-health { margin-bottom: 18px; scroll-margin-top: 82px; }
+.whatsapp-health-header { align-items: center; margin-bottom: 12px; }
+.whatsapp-health-header h2 { flex: 1; margin: 0; }
+.whatsapp-health-note { margin: 4px 0; color: var(--muted); font-size: 13px; }
+.whatsapp-health-line { padding: 14px 0 3px; border-top: 1px solid var(--line-soft); }
+.whatsapp-health-line + .whatsapp-health-line { margin-top: 12px; }
+.whatsapp-health-line-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.whatsapp-health-name { min-width: 0; display: grid; gap: 3px; font-size: 14px; overflow-wrap: anywhere; }
+.whatsapp-health-name small { color: var(--muted); font-size: 12px; }
+.whatsapp-health-status { border-radius: 999px; padding: 4px 9px; color: var(--muted); background: var(--surface-3); font-size: 12px; font-weight: 600; }
+.whatsapp-health-status[data-status="connected"] { color: var(--green-text); background: var(--green-soft); }
+.whatsapp-health-status[data-status="connecting"], .whatsapp-health-status[data-status="reconnecting"] { color: var(--amber-text); background: var(--amber-soft); }
+.whatsapp-health-status[data-status="error"] { color: var(--red-text); background: var(--red-soft); }
+.whatsapp-health-metrics { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 12px 0 4px; }
+.whatsapp-health-metrics dt { color: var(--muted); font-size: 12px; }
+.whatsapp-health-metrics dd { margin: 3px 0 0; font-size: 13px; font-weight: 600; }
+.whatsapp-health-issues { display: grid; gap: 5px; margin: 9px 0; padding: 0; list-style: none; }
+.whatsapp-health-issues li { display: flex; align-items: flex-start; gap: 6px; color: var(--red-text); font-size: 13px; }
+.whatsapp-health-issues svg { margin-top: 1px; flex: none; }
+.whatsapp-health-trigger .product-updates-count { color: var(--red-text); background: var(--red-soft); }
+.whatsapp-health-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (min-width: 901px) {
   .sidebar-collapsed .product-updates-trigger { justify-content: center; padding: 0; }
   .sidebar-collapsed .product-updates-label { display: none; }
