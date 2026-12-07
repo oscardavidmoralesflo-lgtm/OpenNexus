@@ -88,10 +88,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isPortal = pathname.startsWith("/portal/") || rootSegment === "portal";
   const isWidget = pathname.startsWith("/widget/") || rootSegment === "widget";
   const isInvite = pathname.startsWith("/invite/");
+  const isPilot = pathname === "/pilot" && rootSegment === "pilot";
   const isExtraPublic = EXTRA_PUBLIC_PATHS.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
-  const isBare = isLogin || isPortal || isWidget || isInvite || isExtraPublic;
+  const isBare = isLogin || isPortal || isWidget || isInvite || isPilot || isExtraPublic;
 
   // Check the session on entry and revalidate it on every navigation, without
   // taking the shell off screen to do it: `loading` starts true and is only ever

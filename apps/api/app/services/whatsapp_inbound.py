@@ -31,7 +31,7 @@ from .availability import on_duty
 from .providers import DEFAULT_PROVIDER, resolve_agent_credentials, resolve_model_credentials
 from .tools import run_completion
 from .usage import record_usage, schedule_generation_reconcile
-from .booking import BookingChanges, apply_bookings, build_booking_specs
+from .booking import BookingChanges, apply_bookings, booking_conflict_reply, build_booking_specs
 from .pipeline import StageChanges, apply_stage, build_stage_spec
 from .capture import apply_captures, build_capture_spec, capture_context, field_definitions
 from .escalation import (
@@ -557,6 +557,11 @@ async def _reply_with_ai(db: Session, channel, conversation: Conversation, retri
             db, conversation, completion.text, burst
         )
 
+    apply_captures(db, conversation, capture_holder, definitions)
+    booked = apply_bookings(db, agent, conversation, booking_changes)
+    conflict = booking_conflict_reply(agent, booking_changes, booked)
+    reply_text = conflict or reply_text
+
     outbound = None
     if reply_text:
         if conversation.channel not in SOCIAL_PROVIDERS:
@@ -590,8 +595,6 @@ async def _reply_with_ai(db: Session, channel, conversation: Conversation, retri
     record_usage(db, agent.agency_id, agent.id, agent.provider, agent.model.strip(), completion, conversation=conversation, message=outbound)
     conversation.updated_at = now_utc()
     channel.last_error = None
-    apply_captures(db, conversation, capture_holder, definitions)
-    apply_bookings(db, agent, conversation, booking_changes)
     apply_stage(db, conversation, stage_changes)
     if escalation_holder and conversation.channel in SOCIAL_PROVIDERS:
         request = escalation_holder[-1]
@@ -603,7 +606,7 @@ async def _reply_with_ai(db: Session, channel, conversation: Conversation, retri
     if not escalation_holder:
         # A case going to a person is neither settled nor waiting on the agent.
         after_agent_reply(
-            conversation, agent, resolution_holder[-1] if resolution_holder else None, replied=outbound is not None
+            conversation, agent, resolution_holder[-1] if resolution_holder and not conflict else None, replied=outbound is not None
         )
     db.commit()
     if escalation_holder and conversation.channel not in SOCIAL_PROVIDERS:

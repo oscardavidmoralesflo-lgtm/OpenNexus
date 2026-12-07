@@ -1,0 +1,236 @@
+.page {
+  --pilot-ink: #15243a;
+  --pilot-muted: #506073;
+  --pilot-green: #076555;
+  --pilot-green-light: #e7f4ee;
+  --pilot-border: #dce5df;
+  min-height: 100vh;
+  background: #f7f7f1;
+  color: var(--pilot-ink);
+}
+
+.header, .content {
+  width: min(100% - 64px, 1180px);
+  margin: 0 auto;
+}
+
+.header {
+  min-height: 80px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--pilot-border);
+}
+
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-manrope), sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.wordmark img { display: block; }
+
+.navLink {
+  color: var(--pilot-green);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.navLink:hover { text-decoration: underline; }
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(30px, 5vw, 78px);
+  padding: 56px 0 46px;
+}
+
+.pitch h1 {
+  max-width: 12ch;
+  margin: 12px 0 18px;
+  font: 800 clamp(40px, 5.1vw, 70px)/1.02 var(--font-manrope), sans-serif;
+  letter-spacing: -.06em;
+  text-wrap: balance;
+}
+
+.audience {
+  margin: 0;
+  color: var(--pilot-green);
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.intro {
+  max-width: 44ch;
+  margin: 0;
+  color: var(--pilot-muted);
+  font-size: clamp(16px, 1.65vw, 18px);
+  line-height: 1.65;
+}
+
+.offer { margin: 28px 0 20px; }
+
+.price {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0;
+  font: 800 34px/1.1 var(--font-manrope), sans-serif;
+  letter-spacing: -.035em;
+}
+
+.price span, .price small {
+  color: var(--pilot-muted);
+  font: 650 14px/1.35 var(--font-inter), sans-serif;
+  letter-spacing: 0;
+}
+
+.cohort {
+  margin: 8px 0 0;
+  color: var(--pilot-muted);
+  font-size: 13px;
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--pilot-green);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.primary:hover { background: #054f43; }
+
+.demo, .plan, .report {
+  min-width: 0;
+  border: 1px solid var(--pilot-border);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.demo {
+  padding: 18px;
+  box-shadow: 0 18px 45px rgb(21 36 58 / 7%);
+  scroll-margin-top: 18px;
+}
+
+.panelHeading {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-bottom: 14px;
+}
+
+.panelHeading > svg {
+  margin-top: 1px;
+  flex: 0 0 auto;
+  color: var(--pilot-green);
+}
+
+.panelHeading h2, .plan h2, .next h2 {
+  margin: 0;
+  font: 800 21px/1.2 var(--font-manrope), sans-serif;
+  letter-spacing: -.025em;
+}
+
+.panelHeading p, .chargeNote, .unavailable {
+  margin: 6px 0 0;
+  color: var(--pilot-muted);
+  font-size: 13px;
+  line-height: 1.48;
+}
+
+.frame {
+  display: block;
+  width: 100%;
+  height: 465px;
+  border: 1px solid var(--pilot-border);
+  border-radius: 9px;
+  background: #fff;
+}
+
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, .94fr);
+  gap: 16px;
+  scroll-margin-top: 18px;
+}
+
+.plan, .report { padding: 23px; }
+
+.plan ul {
+  display: grid;
+  gap: 11px;
+  margin: 17px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+.plan li svg {
+  flex: 0 0 auto;
+  color: var(--pilot-green);
+}
+
+.report dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 15px 0 0;
+}
+
+.report dl > div {
+  padding: 11px 12px;
+  border-radius: 8px;
+  background: var(--pilot-green-light);
+}
+
+.report dt { color: var(--pilot-muted); font-size: 12px; }
+.report dd { margin: 4px 0 0; font: 800 25px/1 var(--font-manrope), sans-serif; }
+
+.next {
+  padding: 30px 0 48px;
+}
+
+.next p {
+  margin: 7px 0 0;
+  color: var(--pilot-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .header, .content { width: min(100% - 40px, 660px); }
+  .header { min-height: 66px; }
+  .hero { grid-template-columns: minmax(0, 1fr); padding: 36px 0 24px; }
+  .pitch h1 { max-width: 15ch; }
+  .detail { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 440px) {
+  .header, .content { width: calc(100% - 28px); }
+  .hero { gap: 24px; padding-top: 30px; }
+  .demo, .plan, .report { padding: 14px; }
+  .frame { height: 510px; }
+}

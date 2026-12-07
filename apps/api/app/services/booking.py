@@ -158,6 +158,8 @@ def create_appointment(
 
 def fits(db: Session, settings: BookingSettings | None, client_id: uuid.UUID, start: datetime, end: datetime,
          *, ignore: uuid.UUID | None = None) -> bool:
+    """Serialize the capacity check and write for callers changing the appointment book."""
+    db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"appointment-book:{client_id}", 0))))
     capacity = settings.capacity if settings else 1
     return _overlapping(db, client_id, start, end, ignore=ignore) < capacity
 
@@ -187,6 +189,8 @@ _TEXT = {
         "upcoming": "Citas próximas de esta persona: {items}.",
         "reminder": "Hola{name}, te recordamos tu cita {when}.{location} Si necesitas cambiarla o cancelarla, respóndenos por aquí.",
         "reminder_location": " Lugar: {location}.",
+        "booking_conflict": "El horario que elegiste dejó de estar disponible. ¿Quieres que busque otra hora?",
+        "partial_booking": "Quedaron confirmadas estas citas {times}. Puedo buscar otro horario para las demás.",
     },
     "en": {
         "rules": (
@@ -203,6 +207,8 @@ _TEXT = {
         "upcoming": "This person's upcoming appointments: {items}.",
         "reminder": "Hi{name}, this is a reminder of your appointment {when}.{location} If you need to change or cancel it, just reply here.",
         "reminder_location": " Place: {location}.",
+        "booking_conflict": "The time you picked is no longer available. Would you like me to look for another time?",
+        "partial_booking": "These appointments are confirmed: {times}. I can look for another time for the rest.",
     },
 }
 
@@ -379,14 +385,14 @@ def apply_bookings(db: Session, agent: Agent, conversation: Conversation, change
         if appointment and appointment.client_id == agent.client_id and appointment.status == "confirmed":
             appointment.status = "cancelled"
             appointment.reminder_due_at = None
-    if not client or not changes.booked:
+    if not client or not changes.booked or not settings or not settings.enabled:
         return made
     contact = db.get(Contact, conversation.contact_id) if conversation.contact_id else None
     for item in changes.booked:
         start = item["starts_at"]
-        end = start + timedelta(minutes=settings.duration_minutes if settings else 30)
-        if not fits(db, settings, client.id, start, end):
-            logger.warning("Appointment at %s for client %s was taken before it was written", start, client.id)
+        end = start + timedelta(minutes=settings.duration_minutes)
+        if _bookable(settings, client, start, now_utc()) or not fits(db, settings, client.id, start, end):
+            logger.warning("Appointment at %s for client %s became unavailable before it was written", start, client.id)
             continue
         made.append(create_appointment(
             db, client, settings, starts_at=start, name=item["name"], phone=(contact.phone or "") if contact else "",
@@ -396,6 +402,18 @@ def apply_bookings(db: Session, agent: Agent, conversation: Conversation, change
         pipeline.after_booking(db, conversation.contact_id)
         db.flush()
     return made
+
+
+def booking_conflict_reply(agent: Agent, changes: BookingChanges, made: list[Appointment]) -> str | None:
+    """Replace a proposed confirmation when some appointments could not be saved."""
+    if len(made) == len(changes.booked):
+        return None
+    lang = _lang(agent)
+    if not made:
+        return _TEXT[lang]["booking_conflict"]
+    zone = zone_of(agent.client)
+    times = ", ".join(spoken(item.starts_at.astimezone(zone), lang) for item in made)
+    return _TEXT[lang]["partial_booking"].format(times=times)
 
 
 # --- Reminders ---------------------------------------------------------------

@@ -1,6 +1,6 @@
 """The monthly report an agency hands each client: what the AI did for them.
 
-One month of a client's conversations and WhatsApp bookings, next to the
+One month of a client's conversations and chat bookings, next to the
 month before, with the AI cost and an estimate of the time saved.
 The web app prints it with the client's logo as a page or a PDF.
 """
@@ -10,7 +10,7 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -58,8 +58,10 @@ def _summary(db: Session, client: Client, start: date) -> dict:
                UsageRecord.created_at >= since, UsageRecord.created_at < until, UsageRecord.purpose != "test",
                or_(Conversation.id.is_(None), Conversation.channel != "playground"))
     ) or 0
+    booking_channel = case((Conversation.channel == "widget", "web"), else_="whatsapp").label("booking_channel")
     bookings = db.execute(
         select(
+            booking_channel,
             func.count().label("created"),
             func.count().filter(Appointment.status == "confirmed").label("confirmed"),
             func.count().filter(Appointment.status == "completed").label("completed"),
@@ -76,9 +78,12 @@ def _summary(db: Session, client: Client, start: date) -> dict:
             Appointment.created_at < until,
             Conversation.agency_id == client.agency_id,
             Conversation.client_id == client.id,
-            Conversation.channel.in_(("whatsapp", "whatsapp_cloud")),
+            Conversation.channel.in_(("whatsapp", "whatsapp_cloud", "widget")),
         )
-    ).mappings().one()
+        .group_by(booking_channel)
+    ).mappings().all()
+    empty_bookings = dict.fromkeys(("created", "confirmed", "completed", "cancelled", "no_show"), 0)
+    bookings_by_channel = {row["booking_channel"]: {key: row[key] for key in empty_bookings} for row in bookings}
     totals = report["totals"]
     return {
         "month": start.strftime("%Y-%m"),
@@ -87,7 +92,8 @@ def _summary(db: Session, client: Client, start: date) -> dict:
         "by_day": [{"day": row["day"], "conversations": row["conversations"]} for row in report["by_period"]],
         "ai_cost_usd": round(float(cost), 4),
         "hours_saved": round(totals["ai_replies"] * MINUTES_PER_REPLY / 60, 1),
-        "whatsapp_bookings": dict(bookings),
+        "whatsapp_bookings": bookings_by_channel.get("whatsapp", empty_bookings),
+        "web_bookings": bookings_by_channel.get("web", empty_bookings),
     }
 
 

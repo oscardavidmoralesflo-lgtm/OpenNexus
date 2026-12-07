@@ -23,7 +23,7 @@ from ..services.attachments import (
     store_attachment,
 )
 from ..services.tools import run_completion
-from ..services.booking import BookingChanges, apply_bookings, build_booking_specs
+from ..services.booking import BookingChanges, apply_bookings, booking_conflict_reply, build_booking_specs
 from ..services.pipeline import StageChanges, apply_stage, build_stage_spec
 from ..services.capture import apply_captures, build_capture_spec, capture_context, field_definitions
 from ..services.follow_ups import after_agent_reply
@@ -336,13 +336,15 @@ async def _widget_ai_reply(db: Session, agent: Agent, conversation: Conversation
         return None
 
     apply_captures(db, conversation, capture_holder, definitions)
-    apply_bookings(db, agent, conversation, booking_changes)
+    booked = apply_bookings(db, agent, conversation, booking_changes)
+    conflict = booking_conflict_reply(agent, booking_changes, booked)
+    text = conflict or completion.text
     apply_stage(db, conversation, stage_changes)
     after_agent_reply(
-        conversation, agent, resolution_holder[-1] if resolution_holder else None, replied=bool(completion.text)
+        conversation, agent, resolution_holder[-1] if resolution_holder and not conflict else None, replied=bool(text)
     )
     conversation.updated_at = now_utc()
-    reply = Message(conversation_id=conversation.id, role="assistant", content=completion.text, sources=knowledge.sources, tool_calls=completion.tool_calls, sender_type="ai", sender_name=agent.name)
+    reply = Message(conversation_id=conversation.id, role="assistant", content=text, sources=knowledge.sources, tool_calls=completion.tool_calls, sender_type="ai", sender_name=agent.name)
     db.add(reply)
     record_usage(db, agent.agency_id, agent.id, agent.provider, agent.model.strip(), completion, conversation=conversation, message=reply)
     if completion.attachments:
@@ -351,7 +353,7 @@ async def _widget_ai_reply(db: Session, agent: Agent, conversation: Conversation
         from ..services.tool_files import persist_reply_files
         persist_reply_files(db, conversation, agent, completion.attachments)
     db.commit()
-    return completion.text
+    return text
 
 
 @router.post("/{public_id}/messages", response_model=WidgetReply, dependencies=[Depends(widget_rate_limit)])

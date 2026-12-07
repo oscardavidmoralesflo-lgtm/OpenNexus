@@ -63,6 +63,10 @@ function detectBrowserLang(): Lang {
 
 function readStoredLang(): Lang {
   if (typeof document === "undefined") return DEFAULT_LANG;
+  if (window.location.pathname.startsWith("/widget/")) {
+    const embedded = new URLSearchParams(window.location.search).get("lang");
+    if (embedded === "es" || embedded === "en") return embedded;
+  }
   const match = document.cookie.match(/(?:^|;\s*)opennexus\.lang=(en|es)/);
   if (match) return match[1] as Lang;
   const stored = window.localStorage.getItem(STORAGE_KEY);

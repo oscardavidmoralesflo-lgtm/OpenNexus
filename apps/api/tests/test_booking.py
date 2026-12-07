@@ -8,8 +8,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.main import app
-from app.models import Agent, Appointment, Conversation
+from app.models import Agent, Appointment, Client, Conversation
+from app.routers import widget as widget_router
 from app.services import booking, follow_ups
+from app.services.ai import Completion
 from conftest import TestingSession
 from tests.conftest import login_legacy_owner
 
@@ -117,6 +119,33 @@ def test_book_off_gives_no_tools(authenticated_client: TestClient):
         agent = db.get(Agent, uuid.UUID(agent_out["id"]))
         specs, rules = booking.build_booking_specs(db, agent, db.get(Conversation, uuid.UUID(conversation_id)), booking.BookingChanges())
         assert specs == [] and rules == ""
+
+
+def test_widget_does_not_confirm_a_slot_taken_while_generating(authenticated_client: TestClient, monkeypatch):
+    client = authenticated_client
+    customer, agent = _setup(client)
+    client.put("/api/providers/openrouter", json={"api_key": "test-key"})
+    client.patch(f"/api/agents/{agent['id']}", json={"model": "gpt-4.1-mini"})
+    channel = client.put(f"/api/webchat/channels/{customer['id']}", json={"agent_id": agent["id"]}).json()
+    start = datetime.combine(_next_week(), datetime.min.time(), tzinfo=timezone.utc) + timedelta(hours=9)
+
+    async def complete(_db, _agent, _url, _key, _messages, *, extra_specs, **kwargs):
+        book = next(spec for spec in extra_specs if spec.name == "book_appointment")
+        assert not book.handler({"start": start.strftime("%Y-%m-%d %H:%M"), "name": "Visitor"})[1]
+        with TestingSession() as other:
+            business = other.get(Client, uuid.UUID(customer["id"]))
+            settings = booking.settings_for(other, business.id)
+            assert booking.fits(other, settings, business.id, start, start + timedelta(hours=1))
+            booking.create_appointment(other, business, settings, starts_at=start, name="Team booking", source="team")
+            other.commit()
+        return Completion(text="Tu cita quedó confirmada.")
+
+    monkeypatch.setattr(widget_router, "run_completion", complete)
+    sent = client.post(f"/api/widget/{channel['public_id']}/messages", json={"session_id": "visitor-one", "content": "Reserva a las 9"})
+    assert sent.status_code == 200
+    assert sent.json()["reply"] == "El horario que elegiste dejó de estar disponible. ¿Quieres que busque otra hora?"
+    listing = client.get(f"/api/clients/{customer['id']}/appointments", params={"from": start.date().isoformat()}).json()
+    assert [item["name"] for item in listing["appointments"]] == ["Team booking"]
 
 
 def test_due_reminder_goes_out_once(authenticated_client: TestClient, monkeypatch):

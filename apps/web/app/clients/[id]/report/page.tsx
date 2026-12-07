@@ -11,7 +11,7 @@ import { PanelSkeleton } from "@/components/skeleton";
 
 type Totals = { conversations: number; contacts: number; new_contacts: number; ai_resolved: number; ai_resolved_pct: number; handoffs: number; first_reply_s: number | null; inbound: number; ai_replies: number; human_replies: number };
 type Bookings = { created: number; confirmed: number; completed: number; cancelled: number; no_show: number };
-type Summary = { month: string; totals: Totals; by_channel: { channel: string; conversations: number }[]; by_day: { day: string; conversations: number }[]; ai_cost_usd: number; hours_saved: number; whatsapp_bookings: Bookings };
+type Summary = { month: string; totals: Totals; by_channel: { channel: string; conversations: number }[]; by_day: { day: string; conversations: number }[]; ai_cost_usd: number; hours_saved: number; whatsapp_bookings: Bookings; web_bookings?: Bookings };
 type MonthlyReport = { client: { id: string; name: string; logo_url: string | null }; agency: { name: string; logo_url: string | null; brand_color: string }; minutes_per_reply: number; in_progress: boolean; current: Summary; previous: Summary };
 
 const CHANNEL_KEYS: Record<string, string> = { whatsapp: "WhatsApp", whatsapp_cloud: "WhatsApp", widget: "Web", webchat: "Web", instagram: "Instagram", messenger: "Messenger", phone: "phone" };
@@ -60,6 +60,13 @@ export default function ClientReportPage() {
   const before = report?.previous.totals;
   const comparable = report && !report.in_progress;
   const maxDay = Math.max(1, ...(report?.current.by_day.map((d) => d.conversations) ?? [0]));
+  const webBookings = report?.current.web_bookings;
+  const bookingGroups = [
+    { name: "WhatsApp", counts: report?.current.whatsapp_bookings },
+    ...(webBookings?.created || report?.previous.web_bookings?.created
+      ? [{ name: t("clients.report.webBookings"), counts: webBookings }]
+      : []),
+  ];
 
   return <div className="page client-report-page">
     <div className="report-toolbar no-print">
@@ -93,12 +100,15 @@ export default function ClientReportPage() {
 
       {report.current.whatsapp_bookings && <section className="client-report-bookings" aria-labelledby="report-bookings-title">
         <h2 id="report-bookings-title">{t("clients.report.bookingsTitle")}</h2>
-        <dl className="client-report-bookings-grid">
-          {BOOKING_METRICS.map(metric => <div key={metric}>
-            <dt>{t(`clients.report.bookings.${metric}`)}</dt>
-            <dd>{report.current.whatsapp_bookings[metric].toLocaleString(lang)}</dd>
-          </div>)}
-        </dl>
+        {bookingGroups.map(({ name, counts }) => counts && <div className="client-report-bookings-source" key={name}>
+          <h3>{name}</h3>
+          <dl className="client-report-bookings-grid">
+            {BOOKING_METRICS.map(metric => <div key={metric}>
+              <dt>{t(`clients.report.bookings.${metric}`)}</dt>
+              <dd>{counts[metric].toLocaleString(lang)}</dd>
+            </div>)}
+          </dl>
+        </div>)}
         <p>{t("clients.report.bookingsCaption")}</p>
       </section>}
 
