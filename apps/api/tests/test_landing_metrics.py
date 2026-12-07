@@ -2,7 +2,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 from app.models import Agency, LandingEvent, now_utc
-from .conftest import TestingSession
+from conftest import TestingSession
 
 
 def test_landing_funnel(authenticated_client):

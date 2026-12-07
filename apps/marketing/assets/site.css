@@ -100,3 +100,82 @@ h3 { font-size: clamp(21px, 1.75vw, 26px); }
 }
 .contact-actions {display:flex;flex-shrink:0;flex-direction:column;align-items:flex-start;gap:3px}
 .web-fallback {display:inline-flex;align-items:center;min-height:40px;font-size:.88rem;text-decoration:underline;text-underline-offset:3px;color:#44359c}
+/* Editorial cover and sector examples */
+header {background:#17162a}
+.hero {background:#f7f6f2}
+.hero-grid {grid-template-columns:.94fr 1.06fr;gap:5%;padding-block:52px 56px}
+.hero h1 {font-size:clamp(46px,4.65vw,72px);font-weight:580;line-height:1.025;letter-spacing:-.055em;max-width:15ch;text-wrap:pretty}
+.hero .eyebrow {color:#47405a;font-weight:550}
+.hero .eyebrow i {background:#6455ca}
+.hero .lead {font-size:clamp(1rem,1.25vw,1.13rem);line-height:1.65;max-width:46ch}
+.hero .actions {gap:18px}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.demo {background:#eae7f4}
+.demo-window,.desk,.cards article {border-radius:14px}
+.demo-grid,.operator-grid,.setup-grid,.faq-grid {column-gap:7%}
+.operator {background:#f9f8f4}
+.cards .pilot {background:#252039;color:white}
+.cards .pilot>p,.cards .pilot .terms {color:#e3e0ed}
+.cards .pilot .outline {border-color:#bbb0e0;color:white}
+@media(max-width:760px){
+ .hero-grid {grid-template-columns:1fr;gap:24px;padding-block:32px 24px}
+ .hero h1 {font-size:clamp(38px,9vw,58px);max-width:18ch}
+ .hero .actions {gap:13px;margin-top:20px}
+
+
+
+
+
+
+
+
+
+}
+.product-stage {
+  --grid-line:rgba(221,216,248,.055);
+  padding:clamp(16px,2.5vw,34px);
+  background-color:#201e35;
+  background-image:linear-gradient(var(--grid-line) 1px,transparent 1px),linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);
+  background-size:23px 23px;
+  border-radius:20px;
+  box-shadow:inset 0 0 0 1px #ffffff12;
+}
+.product-stage .showcase{border:1px solid #ffffff50;border-radius:13px;box-shadow:0 10px 24px #07061542;background:#fcfbfd}
+.product-stage .show-head{color:var(--ink);background:white;padding:14px 17px;border-bottom:1px solid #e8e5ed}
+.inbox-label{display:inline-flex;align-items:center;gap:7px;font:650 1.03rem "DM Sans",sans-serif}
+.product-stage .show-head small{color:#676178;font-size:.7rem}
+.product-stage .choices{padding:8px 14px;gap:3px;background:#fff}
+.product-stage .choices button{font-weight:600;font-size:.79rem;min-height:40px}
+.product-stage .choices [aria-pressed=true]{background:#ece8fc;color:#45368c}
+.product-stage .thread{padding:17px 18px 12px;min-height:230px}
+.product-stage .thread p{font-size:.88rem;line-height:1.45;max-width:92%}
+.product-stage .thread .answer{background:#eae6f9;border-color:#ded8ef}
+.product-stage .example-action{padding:9px 18px;min-height:43px;font-size:.86rem}
+.hero-grid {grid-template-columns:.91fr 1.09fr;gap:5%}
+.hero h1 {max-width:14ch;font-size:clamp(48px,4.7vw,72px)}
+@media(max-width:760px){
+ .hero-grid{grid-template-columns:1fr}
+ .hero h1{max-width:17ch;font-size:clamp(39px,9.4vw,56px)}
+ .product-stage{padding:10px;border-radius:16px}
+ .product-stage .choices{padding-inline:6px}
+ .product-stage .choices button{padding-inline:8px;min-height:44px}
+ .product-stage .thread{min-height:0}
+ .inbox-label{font-size:.9rem}
+}
