@@ -42,7 +42,7 @@ def test_reset_link_works_once(authenticated_client: TestClient, monkeypatch):
     assert sent == []
 
     assert anonymous.post("/api/auth/password/forgot", json={"email": me["email"].upper(), "lang": "en"}).status_code == 204
-    assert len(sent) == 1 and sent[0][0] == me["email"] and sent[0][1] == "Reset your Open Nexus password"
+    assert len(sent) == 1 and sent[0][0] == me["email"] and sent[0][1] == "Reset your NexusChat password"
     token = _token(sent[0][2])
 
     assert anonymous.post("/api/auth/password/reset", json={"token": "nonsense-token", "new_password": "newpass123"}).status_code == 400

@@ -66,13 +66,13 @@ class PasswordResetIn(BaseModel):
 
 _RESET_MAIL = {
     "es": (
-        "Restablece tu contraseña de Open Nexus",
-        "Hola {name},\n\nPediste restablecer la contraseña de tu cuenta de Open Nexus. Abre este enlace para elegir una nueva "
+        "Restablece tu contraseña de NexusChat",
+        "Hola {name},\n\nPediste restablecer la contraseña de tu cuenta de NexusChat. Abre este enlace para elegir una nueva "
         "(vence en {minutes} minutos y sirve una sola vez):\n\n{link}\n\nSi no fuiste tú, ignora este correo: tu contraseña no cambia.",
     ),
     "en": (
-        "Reset your Open Nexus password",
-        "Hi {name},\n\nYou asked to reset the password of your Open Nexus account. Open this link to choose a new one "
+        "Reset your NexusChat password",
+        "Hi {name},\n\nYou asked to reset the password of your NexusChat account. Open this link to choose a new one "
         "(it expires in {minutes} minutes and works once):\n\n{link}\n\nIf it was not you, ignore this e-mail: your password does not change.",
     ),
 }

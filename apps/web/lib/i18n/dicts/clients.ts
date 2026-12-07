@@ -166,7 +166,7 @@ const en = {
     webBookings: "Web chat",
     bookingsCaption: "Bookings created this month, with the latest status from your calendar.",
     bookings: { created: "Booked", confirmed: "Confirmed", completed: "Completed", cancelled: "Cancelled", no_show: "No-shows" },
-    footer: "Report prepared by {agency} with Open Nexus.",
+    footer: "Report prepared by {agency} with NexusChat.",
   },
   campaigns: {
     tab: "Campaigns",
@@ -807,7 +807,7 @@ const es: typeof en = {
     webBookings: "Chat web",
     bookingsCaption: "Reservas creadas en el mes, con el estado más reciente de tu agenda.",
     bookings: { created: "Agendadas", confirmed: "Confirmadas", completed: "Atendidas", cancelled: "Canceladas", no_show: "Sin asistencia" },
-    footer: "Reporte preparado por {agency} con Open Nexus.",
+    footer: "Reporte preparado por {agency} con NexusChat.",
   },
   campaigns: {
     tab: "Campañas",

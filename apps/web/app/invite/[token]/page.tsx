@@ -1,11 +1,13 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { LoaderCircle, ShieldCheck, UserPlus } from "lucide-react";
 import { Alert } from "@/components/ui";
 import { PasswordInput } from "@/components/password-input";
 import { api, messageFrom } from "@/lib/api";
+import { brand } from "@/lib/brand";
 import { useT, type I18nKey } from "@/lib/i18n";
 import type { TeamRole } from "@/types";
 
@@ -41,7 +43,7 @@ export default function InvitePage() {
 
   return <main className="access-page agency-access">
     <header className="access-topbar">
-      <div className="access-brand"><span className="brand-icon"><img src="/brand/opennexus-mark.svg" alt="" /></span><strong>Open Nexus</strong></div>
+      <div className="access-brand"><span className="brand-icon"><Image src={brand.mark} alt="" width={32} height={32} /></span><strong>{brand.name}</strong></div>
     </header>
     <div className="access-layout invite-layout">
       <section className="access-form-wrap">

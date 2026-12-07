@@ -126,7 +126,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="Open Nexus API",
+    title="NexusChat API",
     description="API to manage agencies, clients and AI agents.",
     version="0.3.0",
     lifespan=lifespan,

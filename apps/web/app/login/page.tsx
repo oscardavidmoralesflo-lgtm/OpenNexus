@@ -1,9 +1,11 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Bot, Building2, LoaderCircle, MessageSquareText, ShieldCheck } from "lucide-react";
 import { api, messageFrom } from "@/lib/api";
+import { brand } from "@/lib/brand";
 import { useLanguage } from "@/lib/i18n";
 import { Alert } from "@/components/ui";
 import { PasswordInput } from "@/components/password-input";
@@ -91,7 +93,7 @@ export default function LoginPage() {
   return (
     <main className="access-page agency-access">
       <header className="access-topbar">
-        <div className="access-brand"><span className="brand-icon"><img src="/brand/opennexus-mark.svg" alt="" /></span><strong>Open Nexus</strong></div>
+        <div className="access-brand"><span className="brand-icon"><Image src={brand.mark} alt="" width={32} height={32} /></span><strong>{brand.name}</strong></div>
         <small>{t("auth.tagline")}</small>
       </header>
       <div className="access-layout">
@@ -100,7 +102,7 @@ export default function LoginPage() {
           <h1>{t("auth.introTitle")}</h1>
           <p>{t("auth.introDescription")}</p>
           <div className="access-preview" aria-hidden="true">
-            <header><div><span className="preview-logo brand-icon"><img src="/brand/opennexus-mark.svg" alt="" /></span><strong>{t("auth.previewTitle")}</strong></div><small>{t("auth.previewToday")}</small></header>
+            <header><div><span className="preview-logo brand-icon"><Image src={brand.mark} alt="" width={30} height={30} /></span><strong>{t("auth.previewTitle")}</strong></div><small>{t("auth.previewToday")}</small></header>
             <div className="preview-metrics"><article><span>{t("auth.previewClientsActive")}</span><strong>12</strong></article><article><span>{t("auth.previewAgents")}</span><strong>28</strong></article><article><span>{t("auth.previewConversations")}</span><strong>846</strong></article></div>
             <div className="preview-list">
               <div><span className="preview-icon"><Building2 size={16} /></span><p><strong>{t("auth.previewClinicName")}</strong><small>{t("auth.previewClinicMeta")}</small></p><em>{t("auth.previewActive")}</em></div>

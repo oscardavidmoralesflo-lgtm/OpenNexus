@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 # Attribution headers OpenRouter reads to label the app in its logs.
-APP_HEADERS = {"HTTP-Referer": "https://github.com/oscardavidmoralesflo-lgtm/OpenNexus", "X-Title": "Open Nexus"}
+APP_HEADERS = {"HTTP-Referer": "https://github.com/oscardavidmoralesflo-lgtm/OpenNexus", "X-Title": "NexusChat"}
 
 
 @dataclass
