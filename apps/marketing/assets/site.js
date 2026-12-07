@@ -1,8 +1,3 @@
-const cases = {
-  tienda: ["¡Hola! ¿Tienen envíos en Manizales?", "Sí. El envío urbano cuesta $7.000 y entregamos de lunes a sábado. ¿En qué barrio estás?", "Respuesta con las condiciones de la tienda"],
-  servicio: ["¿Me pueden cotizar un mantenimiento especial?", "Claro. ¿Qué tipo de equipo tienes y qué problema presenta? Así podemos orientar la revisión.", "Primera orientación para una cotización"],
-  agenda: ["¿Hay espacio mañana para corte y barba?", "Tengo libre a las 10:30 a. m. ¿Quieres que reserve ese horario a tu nombre?", "Consulta de disponibilidad en la agenda"]
-};
 const demos = {
   tienda: {
     business: "Casa Loma", assistant: "Mara", widget: "bb1f8a309d6f4430bb78c5bfcc992b29",
@@ -35,13 +30,8 @@ const chats = document.getElementById("live-chats");
 
 function selectBusiness(key) {
   const demo = demos[key];
-  const [question, reply, outcome] = cases[key];
-  document.getElementById("question").textContent = question;
-  document.getElementById("reply").textContent = reply;
-  document.getElementById("outcome").textContent = outcome;
   document.getElementById("demo-title").textContent = demo.title;
   document.getElementById("demo-description").textContent = demo.description;
-  document.getElementById("example-action").firstChild.textContent = "Conversar con " + demo.assistant + " en vivo ";
   document.getElementById("followup-title").textContent = demo.contactTitle;
   document.getElementById("followup-description").textContent = demo.contactHint;
   document.getElementById("followup-web").href = "https://web.whatsapp.com/send?phone=573133247071&text=" + encodeURIComponent(demo.contactMessage);
@@ -73,4 +63,13 @@ for (const button of viewButtons) {
     for (const option of viewButtons) option.setAttribute("aria-pressed", String(option === button));
     for (const panel of document.querySelectorAll("[data-panel]")) panel.hidden = panel.dataset.panel !== button.dataset.view;
   });
+}
+
+const chatArea = document.querySelector(".demo-window");
+const helpButton = document.querySelector(".wa-help");
+if ("IntersectionObserver" in window && chatArea && helpButton) {
+  const observer = new IntersectionObserver(([entry]) => {
+    helpButton.classList.toggle("reading-chat", entry.isIntersecting);
+  });
+  observer.observe(chatArea);
 }

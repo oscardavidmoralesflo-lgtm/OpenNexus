@@ -8,19 +8,19 @@
 // Addresses are written without a scheme because "//" starts a comment in an
 // xcconfig file. The app prepends https:// to every one of them.
 
-BRAND_PRODUCT_NAME = Inbox
-BRAND_BUNDLE_IDENTIFIER = com.example.inbox
-BRAND_URL_SCHEME = inboxapp
-MARKETING_VERSION = 0.2.0
+BRAND_PRODUCT_NAME = NexusChat
+BRAND_BUNDLE_IDENTIFIER = lat.nexuschat.inbox
+BRAND_URL_SCHEME = nexuschat
+MARKETING_VERSION = 1.0.0
 CURRENT_PROJECT_VERSION = 1
 DEVELOPMENT_TEAM =
 
 // Six hex digits, no leading "#": only the sign-in screen uses it. Once signed in
 // the workspace's own color arrives with the session.
-BRAND_PRIMARY_COLOR = 2f3a4a
+BRAND_PRIMARY_COLOR = 5044D5
 
 // Pre-fills the server field. Host and optional path, no scheme.
-BRAND_DEFAULT_SERVER =
+BRAND_DEFAULT_SERVER = app.nexuschat.lat
 
 // A preset for a service the publisher runs. Both values empty means the app
 // only asks for a server address, which is what a self-hosted install wants.
@@ -36,5 +36,5 @@ BRAND_HOSTED_SIGN_IN =
 // Shown on the sign-in and privacy screens when present. Host and path, no scheme.
 BRAND_PRIVACY_POLICY_URL_EN =
 BRAND_PRIVACY_POLICY_URL_ES =
-BRAND_SUPPORT_URL_EN =
-BRAND_SUPPORT_URL_ES =
+BRAND_SUPPORT_URL_EN = nexuschat.lat/#ayuda
+BRAND_SUPPORT_URL_ES = nexuschat.lat/#ayuda

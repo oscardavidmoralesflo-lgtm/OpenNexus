@@ -18,7 +18,7 @@
   record("visit");
   function trackContact(event) {
     const anchor = event.target.closest?.("a[href]");
-    if (!anchor) return;
+    if (!anchor || anchor.dataset.waPurpose === "support") return;
     const url = new URL(anchor.href);
     if ((url.hostname === "wa.me" && url.pathname === "/573133247071") ||
         (url.hostname === "web.whatsapp.com" && url.searchParams.get("phone") === "573133247071")) record("whatsapp");
