@@ -25,6 +25,7 @@ from ..models import Agent, Appointment, BookingSettings, Client, Contact, Conve
 from . import pipeline
 from .availability import check_slots, minutes_of
 from .report_operations import safe_tz
+from .social_policy import SOCIAL_PROVIDERS
 from .tools.specs import ToolSpec
 
 logger = logging.getLogger(__name__)
@@ -32,7 +33,7 @@ logger = logging.getLogger(__name__)
 STATUSES = ("confirmed", "cancelled", "completed", "no_show")
 TOOL_NAMES = ("check_availability", "book_appointment", "cancel_appointment")
 # Channels a reminder can reach: the contact must be able to read it later.
-REMINDER_CHANNELS = ("whatsapp", "whatsapp_cloud", "instagram", "messenger")
+REMINDER_CHANNELS = ("whatsapp", "whatsapp_cloud", *SOCIAL_PROVIDERS)
 MAX_SLOTS_LISTED = 40
 MAX_DAYS_LISTED = 14
 

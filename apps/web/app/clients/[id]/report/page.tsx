@@ -14,7 +14,7 @@ type Bookings = { created: number; confirmed: number; completed: number; cancell
 type Summary = { month: string; totals: Totals; by_channel: { channel: string; conversations: number }[]; by_day: { day: string; conversations: number }[]; ai_cost_usd: number; hours_saved: number; whatsapp_bookings: Bookings; web_bookings?: Bookings };
 type MonthlyReport = { client: { id: string; name: string; logo_url: string | null }; agency: { name: string; logo_url: string | null; brand_color: string }; minutes_per_reply: number; in_progress: boolean; current: Summary; previous: Summary };
 
-const CHANNEL_KEYS: Record<string, string> = { whatsapp: "WhatsApp", whatsapp_cloud: "WhatsApp", widget: "Web", webchat: "Web", instagram: "Instagram", messenger: "Messenger", phone: "phone" };
+const CHANNEL_KEYS: Record<string, string> = { whatsapp: "WhatsApp", whatsapp_cloud: "WhatsApp", widget: "Web", webchat: "Web", instagram: "Instagram", messenger: "Messenger", telegram: "Telegram", phone: "phone" };
 const BOOKING_METRICS = ["created", "confirmed", "completed", "cancelled", "no_show"] as const;
 
 function monthValue(offset: number) {
